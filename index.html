@@ -35,6 +35,7 @@
         <input id="roomInput" type="text" placeholder="Oda kodu" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-28 bg-white" />
         <button id="switchRoomBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">Odaya Geç</button>
         <button id="copyLinkBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">Linki Kopyala</button>
+        <button id="undoSnapshotBtn" type="button" class="hidden px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-medium hover:bg-amber-100">Son İşlemi Geri Al</button>
         <button id="exportJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">Yedek İndir</button>
         <button id="importJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-900 text-sm font-medium hover:bg-indigo-100">Yedek Yükle</button>
         <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
@@ -232,6 +233,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <select id="filterMonthSelect" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"></select>
             <select id="filterPropertySelect" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"></select>
+            <button type="button" id="copyPeriodSummaryBtn" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-900 text-xs font-semibold hover:bg-indigo-100">Dönem Özetini Kopyala</button>
           </div>
         </div>
         <div class="overflow-x-auto">
@@ -385,7 +387,23 @@
       return { people, properties, entries, settlements };
     }
 
-    function persistState() {
+    const undoStack = [];
+
+    function pushUndoSnapshot() {
+      try {
+        undoStack.push(JSON.stringify(state));
+        if (undoStack.length > 15) undoStack.shift();
+        updateUndoBtn();
+      } catch (_) {}
+    }
+
+    function updateUndoBtn() {
+      const btn = $("undoSnapshotBtn");
+      if (!btn) return;
+      btn.classList.toggle("hidden", undoStack.length === 0);
+    }
+
+    function persistState(skipSnapshot = false) {
       if (!roomRef) return;
       roomRef.set(state).catch((err) => {
         console.error("Firebase yazma hatası:", err);
@@ -1134,19 +1152,27 @@
             .map((e) => {
               const prop = state.properties.find((p) => p.id === e.propertyId);
               const isIncome = e.type === "income";
+              const sharesMap = getEntryShares(e, state.people);
+              const shareDetails = Object.entries(sharesMap)
+                .filter(([, amt]) => Number(amt) > 0.009)
+                .map(([person, amt]) => `${person}: ${isIncome ? "+" : "-"}${fmtMoney(amt)}`)
+                .join(" • ");
               return `
                 <tr>
-                  <td class="py-2.5 px-2 whitespace-nowrap text-slate-600">${e.date || "-"}</td>
-                  <td class="py-2.5 px-2 whitespace-nowrap">
+                  <td class="py-2.5 px-2 whitespace-nowrap text-slate-600 align-top">${e.date || "-"}</td>
+                  <td class="py-2.5 px-2 whitespace-nowrap align-top">
                     <span class="px-2 py-0.5 rounded-full text-xs font-medium ${isIncome ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">
                       ${isIncome ? "Gelir" : "Gider"}
                     </span>
                   </td>
-                  <td class="py-2.5 px-2 font-medium text-slate-800">${prop ? prop.name : "Genel Ortak"}</td>
-                  <td class="py-2.5 px-2 text-slate-700">${e.desc}</td>
-                  <td class="py-2.5 px-2 text-slate-700">${e.actor}</td>
-                  <td class="py-2.5 px-2 text-right font-semibold ${isIncome ? "text-emerald-700" : "text-rose-700"}">${fmtMoney(e.amount)}</td>
-                  <td class="py-2.5 px-2 text-right whitespace-nowrap space-x-2">
+                  <td class="py-2.5 px-2 font-medium text-slate-800 align-top">${prop ? prop.name : "Genel Ortak"}</td>
+                  <td class="py-2.5 px-2 text-slate-700 align-top">
+                    <div>${e.desc}</div>
+                    ${shareDetails ? `<div class="text-[11px] text-slate-500 mt-0.5 leading-snug">Etki: ${shareDetails}</div>` : ""}
+                  </td>
+                  <td class="py-2.5 px-2 text-slate-700 align-top">${e.actor}</td>
+                  <td class="py-2.5 px-2 text-right font-semibold align-top ${isIncome ? "text-emerald-700" : "text-rose-700"}">${fmtMoney(e.amount)}</td>
+                  <td class="py-2.5 px-2 text-right whitespace-nowrap space-x-2 align-top">
                     <button type="button" data-edit-entry="${e.id}" class="text-xs text-indigo-600 font-medium hover:underline">Düzenle</button>
                     <button type="button" data-delete-entry="${e.id}" class="text-xs text-rose-600 hover:underline">Sil</button>
                   </td>
@@ -1218,6 +1244,7 @@
     function recordSettlement(from, to, amount, note = "") {
       const cleanAmt = round2(amount);
       if (!from || !to || from === to || cleanAmt <= 0) return;
+      pushUndoSnapshot();
       state.settlements.push({
         id: "stl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         from,
@@ -1253,6 +1280,72 @@
     $("copyLinkBtn").addEventListener("click", () => {
       navigator.clipboard?.writeText(window.location.href);
       alert("Oda bağlantısı kopyalandı.");
+    });
+
+    $("undoSnapshotBtn")?.addEventListener("click", () => {
+      if (!undoStack.length) return;
+      if (!confirm("Son yapılan değişiklik geri alınıp önceki duruma dönülsün mü?")) return;
+      try {
+        const prevJson = undoStack.pop();
+        state = normalizeRoomData(JSON.parse(prevJson));
+        if (!state.people.includes(currentUser)) {
+          currentUser = state.people[0] || "";
+        }
+        updateUndoBtn();
+        resetEntryForm();
+        resetPropertyForm();
+        persistState(true);
+        renderAll();
+      } catch (err) {
+        alert("Geri alma sırasında hata oluştu: " + err.message);
+      }
+    });
+
+    $("copyPeriodSummaryBtn")?.addEventListener("click", () => {
+      const filterVal = $("filterPropertySelect").value || "ALL";
+      const filterMonth = $("filterMonthSelect").value || "ALL";
+      const propObj = state.properties.find((p) => p.id === filterVal);
+      const scopeLabel = filterVal === "ALL" ? "Tüm Mülkler" : filterVal === "GENERAL" ? "Genel Ortak" : (propObj ? propObj.name : "Seçili Mülk");
+      const monthLabel = filterMonth === "ALL" ? "Tüm Dönemler" : formatMonthLabel(filterMonth);
+
+      const filteredEntries = state.entries.filter((e) => {
+        if (filterVal === "GENERAL" && e.propertyId) return false;
+        if (filterVal !== "ALL" && filterVal !== "GENERAL" && e.propertyId !== filterVal) return false;
+        if (filterMonth !== "ALL" && !(e.date || "").startsWith(filterMonth)) return false;
+        return true;
+      });
+
+      const periodLedger = calculateLedger(filteredEntries, state.people, []);
+      const lines = [
+        `📅 Dönem Özeti (${currentRoom} • ${monthLabel} • ${scopeLabel})`,
+        `• Kayıt Sayısı: ${filteredEntries.length}`,
+        `• Dönem Geliri: ${fmtMoney(periodLedger.totalIncome)}`,
+        `• Dönem Gideri: ${fmtMoney(periodLedger.totalExpense)}`,
+        `• Dönem Net Farkı: ${fmtMoney(periodLedger.totalIncome - periodLedger.totalExpense)}`,
+        "",
+        "👥 Kişi Bazlı Dönem Neti:"
+      ];
+
+      let hasNonZero = false;
+      state.people.forEach((p) => {
+        const bal = round2(periodLedger.balances[p] || 0);
+        if (Math.abs(bal) >= 0.01) {
+          hasNonZero = true;
+          lines.push(`- ${p}: ${bal > 0 ? "+" : ""}${fmtMoney(bal)}`);
+        }
+      });
+      if (!hasNonZero) lines.push("- Tüm ortaklar dengede (0,00 ₺).");
+
+      if (periodLedger.transfers.length) {
+        lines.push("", "💸 Dönem İçi Mahsup Transferleri:");
+        periodLedger.transfers.forEach((t) => {
+          lines.push(`- ${t.from} → ${t.to}: ${fmtMoney(t.amount)}`);
+        });
+      }
+
+      navigator.clipboard?.writeText(lines.join("
+"));
+      alert("Seçili dönem ve filtre özeti panoya kopyalandı.");
     });
 
     $("copySummaryBtn").addEventListener("click", () => {
@@ -1308,6 +1401,7 @@
             `• Mahsup Ödemesi: ${normalized.settlements.length}`
           ].join("\n");
           if (!confirm(msg)) return;
+          pushUndoSnapshot();
           state = normalized;
           if (!state.people.includes(currentUser)) {
             currentUser = state.people[0] || "";
@@ -1382,6 +1476,7 @@
         splitWith
       };
 
+      pushUndoSnapshot();
       if (editingId) {
         const idx = state.entries.findIndex((item) => item.id === editingId);
         if (idx !== -1) state.entries[idx] = payload;
@@ -1451,6 +1546,7 @@
         incomeOnlyPeople
       };
 
+      pushUndoSnapshot();
       if (editingId) {
         const idx = state.properties.findIndex((item) => item.id === editingId);
         if (idx !== -1) state.properties[idx] = payload;
@@ -1467,6 +1563,7 @@
       e.preventDefault();
       const name = $("personNameInput").value.trim();
       if (!name || state.people.includes(name)) return;
+      pushUndoSnapshot();
       state.people.push(name);
       $("personNameInput").value = "";
       persistState();
@@ -1499,6 +1596,7 @@
       const delSettlement = e.target.dataset.deleteSettlement;
       if (delSettlement) {
         if (confirm("Bu mahsup ödemesi kaydı geri alınsın mı?")) {
+          pushUndoSnapshot();
           state.settlements = state.settlements.filter((item) => item.id !== delSettlement);
           persistState();
           renderAll();
@@ -1510,6 +1608,7 @@
       if (delEntry) {
         if (confirm("Bu gelir/gider kaydı silinsin mi?")) {
           if ($("editingEntryId").value === delEntry) resetEntryForm();
+          pushUndoSnapshot();
           state.entries = state.entries.filter((item) => item.id !== delEntry);
           persistState();
           renderAll();
@@ -1521,6 +1620,7 @@
       if (delProp) {
         if (confirm("Bu mülk silinsin mi? Bağlı kayıtlar Genel Ortak kategorisine taşınır.")) {
           if ($("editingPropId").value === delProp) resetPropertyForm();
+          pushUndoSnapshot();
           state.properties = state.properties.filter((item) => item.id !== delProp);
           state.entries.forEach((item) => {
             if (item.propertyId === delProp) item.propertyId = null;
@@ -1534,6 +1634,7 @@
       const delPerson = e.target.dataset.deletePerson;
       if (delPerson && state.people.length > 1) {
         if (confirm(`"${delPerson}" kişisi odadan kaldırılsın mı?`)) {
+          pushUndoSnapshot();
           state.people = state.people.filter((p) => p !== delPerson);
           if (currentUser === delPerson) currentUser = state.people[0];
           persistState();
