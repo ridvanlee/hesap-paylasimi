@@ -67,14 +67,14 @@
 
     <!-- Sekme Menüsü -->
     <nav class="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-2xl p-2 shadow-sm">
-      <button type="button" data-tab="overview" class="tab-btn active px-4 py-2 rounded-xl text-sm font-medium">Genel &amp; Mahsuplaşma</button>
-      <button type="button" data-tab="myview" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Kişisel Durum &amp; Akışım</button>
+      <button type="button" data-tab="myview" class="tab-btn active px-4 py-2 rounded-xl text-sm font-medium">Benim Hesabım &amp; Akışım</button>
+      <button type="button" data-tab="overview" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Yeni Kayıt &amp; Genel Mahsup</button>
       <button type="button" data-tab="properties" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Mülkler &amp; Hisseler</button>
       <button type="button" data-tab="people" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Kişiler</button>
     </nav>
 
     <!-- SEKME 1: GENEL & MAHSUPLAŞMA -->
-    <main id="tab-overview" class="space-y-6">
+    <main id="tab-overview" class="hidden space-y-6">
       <!-- Seçili Kişi Hızlı Özet Bandı -->
       <section id="personalBanner" class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div class="space-y-1">
@@ -146,14 +146,20 @@
 
         <!-- Net Bakiye & Karşılıklı Netleştirilmiş Mahsuplaşma -->
         <section class="lg:col-span-7 space-y-6">
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <h2 class="text-lg font-bold">Kişi Bazlı Net Durum (Genel Oda)</h2>
-              <span class="text-xs text-slate-500">Yapılan ödemeler düşülmüş net bakiyeler</span>
+          <details class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm group">
+            <summary class="flex items-center justify-between flex-wrap gap-2 cursor-pointer list-none">
+              <div>
+                <h2 class="text-base font-bold">Tüm Ortakların Net Bakiyeleri (Genel Oda)</h2>
+                <p class="text-xs text-slate-500">Diğer tüm kişilerin bakiyelerini görmek için tıklayıp açabilirsin</p>
+              </div>
+              <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium group-open:hidden">Göster</span>
+              <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 font-medium hidden group-open:inline">Gizle</span>
+            </summary>
+            <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
+              <p class="text-xs text-slate-500">Pozitif (+): alacaklı • Negatif (-): borçlu • Yapılan ödemeler düşülmüş net bakiyeler.</p>
+              <div id="balancesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             </div>
-            <p class="text-xs text-slate-500">Pozitif (+): alacaklı • Negatif (-): borçlu • Tüm karşılıklı alacak/borçlar tek net bakiyede birleştirilir.</p>
-            <div id="balancesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-          </div>
+          </details>
 
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
             <div class="flex items-center justify-between flex-wrap gap-2">
@@ -248,14 +254,17 @@
     </main>
 
     <!-- SEKME 2: KİŞİSEL DURUM & AKIŞIM -->
-    <section id="tab-myview" class="hidden space-y-6">
+    <section id="tab-myview" class="space-y-6">
       <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 class="text-lg font-bold"><span id="myViewTitleName">Rıdvan</span> — Kişisel Borç, Alacak &amp; İşlem Akışı</h2>
-            <p class="text-xs text-slate-500">Üst sağdaki "Ben" kutusundan başka bir kişi seçerek onun hesap akışını da görüntüleyebilirsin</p>
+            <p class="text-xs text-slate-500">Üst sağdaki "Ben" kutusundan kendi adını seçerek sadece kendi net durumunu ve ödemelerini takip edebilirsin</p>
           </div>
-          <div id="myViewKpis" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="myViewKpis" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
+            <button type="button" id="quickAddEntryBtn" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">+ Gelir / Gider Gir</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -384,8 +393,14 @@
       });
     }
 
+    function sanitizeRoomKey(name) {
+      return String(name || "ekip-ortak")
+        .trim()
+        .replace(/[.#$\[\]/]/g, "-") || "ekip-ortak";
+    }
+
     function connectRoom(roomName) {
-      currentRoom = (roomName || "ekip-ortak").trim() || "ekip-ortak";
+      currentRoom = sanitizeRoomKey(roomName || "ekip-ortak");
       localStorage.setItem("hesap_room", currentRoom);
       $("roomLabel").textContent = currentRoom;
       $("roomInput").value = currentRoom;
@@ -406,7 +421,10 @@
           const val = snap.val();
           if (!val) {
             state = { people: [...DEFAULT_PEOPLE], properties: [], entries: [], settlements: [] };
-            roomRef.set(state);
+            roomRef.set(state).catch((err) => {
+              console.error("Firebase ilk kurulum yazma hatası:", err);
+              setSyncStatus(false, "Yazma hatası: " + (err && err.message ? err.message : "İzin reddedildi"));
+            });
           } else {
             state = normalizeRoomData(val);
           }
@@ -418,7 +436,7 @@
         },
         (err) => {
           console.error("Firebase okuma hatası:", err);
-          setSyncStatus(false, "Bağlantı hatası");
+          setSyncStatus(false, "Bağlantı hatası: " + (err && err.message ? err.message : "Bilinmeyen hata"));
         }
       );
     }
@@ -1214,6 +1232,11 @@
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    $("quickAddEntryBtn")?.addEventListener("click", () => {
+      switchTab("overview");
+      $("entryAmount")?.focus();
     });
 
     $("currentUserSelect").addEventListener("change", (e) => {
