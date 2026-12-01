@@ -433,11 +433,6 @@
       $("tab-people").classList.toggle("hidden", tabName !== "people");
     }
 
-    /*
-     * Minimum Transfer Algoritması:
-     * Karşılıklı borç ve alacakları tek net bakiyede birleştirip
-     * önce birebir eşleşen tutarları, ardından kalan bakiyeleri en az sayıda transferle kapatır.
-     */
     function buildTransfersFromBalances(balances) {
       const debtors = [];
       const creditors = [];
@@ -1217,7 +1212,6 @@
       renderAll();
     }
 
-    // Olay Dinleyicileri
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
@@ -1255,8 +1249,7 @@
       } else {
         lines.push("- Tüm hesaplar dengede.");
       }
-      navigator.clipboard?.writeText(lines.join("
-"));
+      navigator.clipboard?.writeText(lines.join("\n"));
       alert("Mahsuplaşma özeti panoya kopyalandı.");
     });
 
@@ -1284,18 +1277,14 @@
             return;
           }
           const normalized = normalizeRoomData(parsed);
-          const ok = confirm(
-            `"${currentRoom}" odasındaki mevcut verilerin üzerine şu yedek yüklensin mi?
-` +
-            `• Kişi: ${normalized.people.length}
-` +
-            `• Mülk: ${normalized.properties.length}
-` +
-            `• Gelir/Gider Kaydı: ${normalized.entries.length}
-` +
+          const msg = [
+            `"${currentRoom}" odasındaki mevcut verilerin üzerine şu yedek yüklensin mi?`,
+            `• Kişi: ${normalized.people.length}`,
+            `• Mülk: ${normalized.properties.length}`,
+            `• Gelir/Gider Kaydı: ${normalized.entries.length}`,
             `• Mahsup Ödemesi: ${normalized.settlements.length}`
-          );
-          if (!ok) return;
+          ].join("\n");
+          if (!confirm(msg)) return;
           state = normalized;
           if (!state.people.includes(currentUser)) {
             currentUser = state.people[0] || "";
