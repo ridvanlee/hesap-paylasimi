@@ -592,4 +592,200 @@
                 <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <h3 class="text-base font-bold text-slate-9
+                      <h3 class="text-base font-bold text-slate-900">${prop.name}</h3>
+                      <div class="text-xs text-slate-500">${prop.purchasePrice ? "Alış Bedeli: " + fmtMoney(prop.purchasePrice) : "Alış bedeli girilmemiş"}</div>
+                    </div>
+                    <button type="button" data-delete-prop="${prop.id}" class="text-xs text-rose-600 hover:underline">Mülkü Sil</button>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-xl">
+                    <div><span class="text-slate-500 block">Mülk Gideri</span><strong class="text-rose-600">${fmtMoney(propExp)}</strong></div>
+                    <div><span class="text-slate-500 block">Mülk Geliri</span><strong class="text-emerald-600">${fmtMoney(propInc)}</strong></div>
+                    <div><span class="text-slate-500 block">Mülk Net</span><strong class="text-slate-900">${fmtMoney(netProp)}</strong></div>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">${shareBadges || `<span class="text-xs text-slate-500">Hisse payı tanımlanmamış.</span>`}</div>
+                </div>`;
+            })
+            .join("")
+        : `<div class="bg-white border border-slate-200 rounded-2xl p-6 text-sm text-slate-500">Henüz kayıtlı mülk yok. Soldaki formdan mülk ve hisse oranları ekleyebilirsin.</div>`;
+
+      $("peopleList").innerHTML = state.people
+        .map(
+          (p) => `
+          <li class="py-2.5 flex items-center justify-between">
+            <span class="font-medium">${p}</span>
+            <button type="button" data-delete-person="${p}" class="text-xs text-rose-600 hover:underline">Kaldır</button>
+          </li>`
+        )
+        .join("");
+    }
+
+    // Olay Dinleyicileri
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        $("tab-overview").classList.toggle("hidden", tab !== "overview");
+        $("tab-properties").classList.toggle("hidden", tab !== "properties");
+        $("tab-people").classList.toggle("hidden", tab !== "people");
+      });
+    });
+
+    $("currentUserSelect").addEventListener("change", (e) => {
+      currentUser = e.target.value;
+      localStorage.setItem("hesap_user", currentUser);
+      $("entryActor").value = currentUser;
+    });
+
+    $("switchRoomBtn").addEventListener("click", () => connectRoom($("roomInput").value));
+
+    $("copyLinkBtn").addEventListener("click", () => {
+      navigator.clipboard?.writeText(window.location.href);
+      alert("Oda bağlantısı kopyalandı.");
+    });
+
+    $("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `hesap-yedek-${currentRoom}.json`;
+      a.click();
+    });
+
+    $("entryProperty").addEventListener("change", updatePropertySplitPreview);
+    $("entryAmount").addEventListener("input", updatePropertySplitPreview);
+    $("entryType").addEventListener("change", updatePropertySplitPreview);
+    $("filterPropertySelect").addEventListener("change", renderAll);
+
+    $("toggleAllSplitBtn").addEventListener("click", () => {
+      const cbs = [...document.querySelectorAll(".split-person-cb")];
+      const allChecked = cbs.every((c) => c.checked);
+      cbs.forEach((c) => { c.checked = !allChecked; });
+    });
+
+    $("entryForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = Number($("entryAmount").value);
+      const desc = $("entryDesc").value.trim();
+      if (!amount || amount <= 0 || !desc) return;
+
+      const splitWith = [...document.querySelectorAll(".split-person-cb:checked")].map((c) => c.value);
+      state.entries.push({
+        id: "ent_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        type: $("entryType").value,
+        propertyId: $("entryProperty").value || null,
+        actor: $("entryActor").value,
+        amount: round2(amount),
+        desc,
+        date: $("entryDate").value || new Date().toISOString().slice(0, 10),
+        splitWith
+      });
+
+      $("entryAmount").value = "";
+      $("entryDesc").value = "";
+      persistState();
+      renderAll();
+    });
+
+    document.addEventListener("input", (e) => {
+      if (e.target.classList.contains("prop-share-input")) {
+        updateShareTotal();
+      }
+    });
+
+    $("equalSharesBtn").addEventListener("click", () => {
+      const inputs = [...document.querySelectorAll(".prop-share-input")];
+      if (!inputs.length) return;
+      const each = round2(100 / inputs.length);
+      inputs.forEach((inp, idx) => {
+        if (idx < inputs.length - 1) {
+          inp.value = each;
+        } else {
+          const prevSum = inputs.slice(0, -1).reduce((s, el) => s + Number(el.value || 0), 0);
+          inp.value = round2(Math.max(0, 100 - prevSum));
+        }
+      });
+      updateShareTotal();
+    });
+
+    $("propertyForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = $("propName").value.trim();
+      if (!name) return;
+
+      const shares = {};
+      let totalPct = 0;
+      document.querySelectorAll(".prop-share-input").forEach((inp) => {
+        const person = inp.dataset.sharePerson;
+        const pct = Number(inp.value || 0);
+        if (pct > 0) {
+          shares[person] = round2(pct);
+          totalPct += pct;
+        }
+      });
+
+      if (Math.abs(totalPct - 100) > 0.5) {
+        alert("Hisse oranları toplamı %100 olmalıdır. Şu an: %" + round2(totalPct));
+        return;
+      }
+
+      state.properties.push({
+        id: "prop_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name,
+        purchasePrice: Number($("propPurchasePrice").value || 0),
+        shares
+      });
+
+      $("propName").value = "";
+      $("propPurchasePrice").value = "";
+      document.querySelectorAll(".prop-share-input").forEach((inp) => { inp.value = "0"; });
+      updateShareTotal();
+      persistState();
+      renderAll();
+    });
+
+    $("personForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = $("personNameInput").value.trim();
+      if (!name || state.people.includes(name)) return;
+      state.people.push(name);
+      $("personNameInput").value = "";
+      persistState();
+      renderAll();
+    });
+
+    document.addEventListener("click", (e) => {
+      const delEntry = e.target.dataset.deleteEntry;
+      if (delEntry) {
+        state.entries = state.entries.filter((item) => item.id !== delEntry);
+        persistState();
+        renderAll();
+        return;
+      }
+
+      const delProp = e.target.dataset.deleteProp;
+      if (delProp) {
+        state.properties = state.properties.filter((item) => item.id !== delProp);
+        state.entries.forEach((item) => {
+          if (item.propertyId === delProp) item.propertyId = null;
+        });
+        persistState();
+        renderAll();
+        return;
+      }
+
+      const delPerson = e.target.dataset.deletePerson;
+      if (delPerson && state.people.length > 1) {
+        state.people = state.people.filter((p) => p !== delPerson);
+        if (currentUser === delPerson) currentUser = state.people[0];
+        persistState();
+        renderAll();
+      }
+    });
+
+    $("entryDate").value = new Date().toISOString().slice(0, 10);
+    renderAll();
+    connectRoom(currentRoom);
+  </script>
+</body>
+</html>
