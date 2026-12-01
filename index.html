@@ -38,6 +38,7 @@
         <button id="undoSnapshotBtn" type="button" class="hidden px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-medium hover:bg-amber-100">Son İşlemi Geri Al</button>
         <button id="exportJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">Yedek İndir</button>
         <button id="importJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-900 text-sm font-medium hover:bg-indigo-100">Yedek Yükle</button>
+        <button id="cloudBackupsBtn" type="button" class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 text-sm font-medium hover:bg-emerald-100">Bulut Yedekleri</button>
         <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
       </div>
     </header>
@@ -403,9 +404,100 @@
       btn.classList.toggle("hidden", undoStack.length === 0);
     }
 
+    function getTodayKey() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function runDailyCloudBackup(force = false) {
+      if (!currentRoom) return;
+      const today = getTodayKey();
+      const localFlagKey = `hesap_daily_backup_${currentRoom}_${today}`;
+      if (!force && localStorage.getItem(localFlagKey) === "1") return;
+
+      const backupRef = db.ref(`yedekler/${currentRoom}/${today}`);
+      const checkPromise = force ? Promise.resolve(null) : backupRef.once("value");
+
+      checkPromise.then((snap) => {
+        if (!force && snap && snap.exists()) {
+          localStorage.setItem(localFlagKey, "1");
+          return;
+        }
+        const snapshotPayload = {
+          createdAt: new Date().toISOString(),
+          createdBy: currentUser || "Sistem",
+          counts: {
+            people: state.people.length,
+            properties: state.properties.length,
+            entries: state.entries.length,
+            settlements: state.settlements.length
+          },
+          data: state
+        };
+        return backupRef.set(snapshotPayload).then(() => {
+          localStorage.setItem(localFlagKey, "1");
+          pruneOldCloudBackups();
+          if (force) loadCloudBackupsList();
+        });
+      }).catch((err) => {
+        console.warn("Günlük otomatik yedekleme uyarısı:", err);
+      });
+    }
+
+    function pruneOldCloudBackups() {
+      if (!currentRoom) return;
+      db.ref(`yedekler/${currentRoom}`).once("value").then((snap) => {
+        const val = snap.val();
+        if (!val || typeof val !== "object") return;
+        const keys = Object.keys(val).sort();
+        if (keys.length <= 14) return;
+        const toDelete = keys.slice(0, keys.length - 14);
+        toDelete.forEach((oldKey) => {
+          db.ref(`yedekler/${currentRoom}/${oldKey}`).remove().catch(() => {});
+        });
+      }).catch(() => {});
+    }
+
+    function loadCloudBackupsList() {
+      const listEl = $("cloudBackupsList");
+      const statusEl = $("autoBackupStatusText");
+      $("backupRoomLabel").textContent = currentRoom;
+      listEl.innerHTML = `<div class="text-xs text-slate-500 py-4 text-center">Bulut yedekleri yükleniyor...</div>`;
+
+      db.ref(`yedekler/${currentRoom}`).once("value").then((snap) => {
+        const val = snap.val();
+        if (!val || typeof val !== "object") {
+          statusEl.textContent = "Henüz günlük bulut yedeği yok.";
+          listEl.innerHTML = `<div class="text-xs text-slate-500 py-4 text-center">Bu oda için kayıtlı bulut yedeği bulunamadı.</div>`;
+          return;
+        }
+        const dates = Object.keys(val).sort().reverse();
+        statusEl.textContent = `Toplam ${dates.length} günlük yedek saklanıyor (maks. 14 gün).`;
+        listEl.innerHTML = dates.map((d) => {
+          const item = val[d] || {};
+          const counts = item.counts || {};
+          const timeStr = item.createdAt ? new Date(item.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+          return `
+            <div class="flex items-center justify-between gap-2 border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50/70">
+              <div>
+                <div class="font-semibold text-slate-900 text-xs">${d} ${timeStr ? `<span class="text-slate-400 font-normal">(${timeStr})</span>` : ""}</div>
+                <div class="text-[11px] text-slate-500">
+                  ${counts.entries ?? 0} kayıt • ${counts.properties ?? 0} mülk • ${counts.settlements ?? 0} mahsup • ${counts.people ?? 0} kişi
+                </div>
+              </div>
+              <button type="button" data-restore-cloud-date="${d}" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Bu Tarihe Dön</button>
+            </div>`;
+        }).join("");
+      }).catch((err) => {
+        statusEl.textContent = "Yedekler okunamadı.";
+        listEl.innerHTML = `<div class="text-xs text-rose-600 py-3">Hata: ${err.message}</div>`;
+      });
+    }
+
     function persistState(skipSnapshot = false) {
       if (!roomRef) return;
-      roomRef.set(state).catch((err) => {
+      roomRef.set(state).then(() => {
+        runDailyCloudBackup(false);
+      }).catch((err) => {
         console.error("Firebase yazma hatası:", err);
         setSyncStatus(false, "Yazma hatası: " + err.message);
       });
@@ -451,6 +543,9 @@
           }
           setSyncStatus(true, "Canlı senkronize");
           renderAll();
+          if (state.entries.length || state.properties.length || state.settlements.length) {
+            runDailyCloudBackup(false);
+          }
         },
         (err) => {
           console.error("Firebase okuma hatası:", err);
@@ -1376,6 +1471,25 @@
       a.click();
     });
 
+    $("cloudBackupsBtn")?.addEventListener("click", () => {
+      $("cloudBackupsModal").classList.remove("hidden");
+      loadCloudBackupsList();
+    });
+
+    $("closeCloudBackupsModalBtn")?.addEventListener("click", () => {
+      $("cloudBackupsModal").classList.add("hidden");
+    });
+
+    $("cloudBackupsModal")?.addEventListener("click", (e) => {
+      if (e.target.id === "cloudBackupsModal") {
+        $("cloudBackupsModal").classList.add("hidden");
+      }
+    });
+
+    $("manualCloudSnapshotBtn")?.addEventListener("click", () => {
+      runDailyCloudBackup(true);
+    });
+
     $("importJsonBtn").addEventListener("click", () => {
       $("importJsonInput").click();
     });
@@ -1630,6 +1744,40 @@
         return;
       }
 
+      const restoreCloudDate = e.target.dataset.restoreCloudDate;
+      if (restoreCloudDate) {
+        db.ref(`yedekler/${currentRoom}/${restoreCloudDate}`).once("value").then((snap) => {
+          const val = snap.val();
+          if (!val || !val.data) {
+            alert("Seçilen tarihe ait yedek verisi bulunamadı.");
+            return;
+          }
+          const normalized = normalizeRoomData(val.data);
+          const msg = [
+            `"${currentRoom}" odası ${restoreCloudDate} tarihli bulut yedeğine geri döndürülsün mü?`,
+            `• Kişi: ${normalized.people.length}`,
+            `• Mülk: ${normalized.properties.length}`,
+            `• Gelir/Gider Kaydı: ${normalized.entries.length}`,
+            `• Mahsup Ödemesi: ${normalized.settlements.length}`
+          ].join("\n");
+          if (!confirm(msg)) return;
+          pushUndoSnapshot();
+          state = normalized;
+          if (!state.people.includes(currentUser)) {
+            currentUser = state.people[0] || "";
+          }
+          resetEntryForm();
+          resetPropertyForm();
+          persistState(true);
+          renderAll();
+          $("cloudBackupsModal").classList.add("hidden");
+          alert(`${restoreCloudDate} tarihli yedek başarıyla geri yüklendi.`);
+        }).catch((err) => {
+          alert("Bulut yedeği yüklenirken hata oluştu: " + err.message);
+        });
+        return;
+      }
+
       const delPerson = e.target.dataset.deletePerson;
       if (delPerson && state.people.length > 1) {
         if (confirm(`"${delPerson}" kişisi odadan kaldırılsın mı?`)) {
@@ -1646,5 +1794,23 @@
     renderAll();
     connectRoom(currentRoom);
   </script>
+  <!-- Bulut Otomatik Yedekler Modal -->
+  <div id="cloudBackupsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Günlük Otomatik Bulut Yedekleri</h3>
+          <p class="text-xs text-slate-500">Her gün ilk işlemde otomatik alınır ve son 14 gün saklanır (<span id="backupRoomLabel"></span>)</p>
+        </div>
+        <button type="button" id="closeCloudBackupsModalBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Kapat</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+        <span id="autoBackupStatusText" class="text-slate-600">Yedekler kontrol ediliyor...</span>
+        <button type="button" id="manualCloudSnapshotBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">Şimdi Yedek Al</button>
+      </div>
+      <div id="cloudBackupsList" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-sm"></div>
+    </div>
+  </div>
+
 </body>
 </html>
