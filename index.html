@@ -349,6 +349,24 @@
     </section>
   </div>
 
+  <!-- Bulut Otomatik Yedekler Modal -->
+  <div id="cloudBackupsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Günlük Otomatik Bulut Yedekleri</h3>
+          <p class="text-xs text-slate-500">Her gün ilk işlemde otomatik alınır ve son 14 gün saklanır (<span id="backupRoomLabel"></span>)</p>
+        </div>
+        <button type="button" id="closeCloudBackupsModalBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Kapat</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+        <span id="autoBackupStatusText" class="text-slate-600">Yedekler kontrol ediliyor...</span>
+        <button type="button" id="manualCloudSnapshotBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">Şimdi Yedek Al</button>
+      </div>
+      <div id="cloudBackupsList" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-sm"></div>
+    </div>
+  </div>
+
   <script>
     const FIREBASE_DB_URL = "https://hesap-paylasimi-default-rtdb.firebaseio.com";
     const DEFAULT_PEOPLE = ["Rıdvan", "Murat", "Fatma", "Hatice", "Ali Doğan", "Mazlum", "Selahattin", "Mülkiye", "Anne"];
@@ -1476,13 +1494,21 @@
       loadCloudBackupsList();
     });
 
-    $("closeCloudBackupsModalBtn")?.addEventListener("click", () => {
-      $("cloudBackupsModal").classList.add("hidden");
-    });
+    function closeCloudBackupsModal() {
+      $("cloudBackupsModal")?.classList.add("hidden");
+    }
+
+    $("closeCloudBackupsModalBtn")?.addEventListener("click", closeCloudBackupsModal);
 
     $("cloudBackupsModal")?.addEventListener("click", (e) => {
-      if (e.target.id === "cloudBackupsModal") {
-        $("cloudBackupsModal").classList.add("hidden");
+      if (e.target.id === "cloudBackupsModal" || e.target.closest("#closeCloudBackupsModalBtn")) {
+        closeCloudBackupsModal();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("cloudBackupsModal") && !$("cloudBackupsModal").classList.contains("hidden")) {
+        closeCloudBackupsModal();
       }
     });
 
@@ -1794,23 +1820,7 @@
     renderAll();
     connectRoom(currentRoom);
   </script>
-  <!-- Bulut Otomatik Yedekler Modal -->
-  <div id="cloudBackupsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div>
-          <h3 class="text-base font-bold text-slate-900">Günlük Otomatik Bulut Yedekleri</h3>
-          <p class="text-xs text-slate-500">Her gün ilk işlemde otomatik alınır ve son 14 gün saklanır (<span id="backupRoomLabel"></span>)</p>
-        </div>
-        <button type="button" id="closeCloudBackupsModalBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Kapat</button>
-      </div>
-      <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
-        <span id="autoBackupStatusText" class="text-slate-600">Yedekler kontrol ediliyor...</span>
-        <button type="button" id="manualCloudSnapshotBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">Şimdi Yedek Al</button>
-      </div>
-      <div id="cloudBackupsList" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-sm"></div>
-    </div>
-  </div>
+
 
 </body>
 </html>
