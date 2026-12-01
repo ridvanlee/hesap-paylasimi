@@ -14,6 +14,7 @@
 </head>
 <body class="min-h-screen">
   <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Üst Başlık ve Oda / Bağlantı Durumu -->
     <header class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div class="space-y-1">
         <div class="flex items-center gap-3 flex-wrap">
@@ -30,29 +31,32 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <label class="text-xs font-medium text-slate-500">Ben:</label>
-        <select id="currentUserSelect" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white"></select>
-        <input id="roomInput" type="text" placeholder="Oda kodu" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-32 bg-white" />
+        <select id="currentUserSelect" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white font-semibold text-slate-900"></select>
+        <input id="roomInput" type="text" placeholder="Oda kodu" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-28 bg-white" />
         <button id="switchRoomBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">Odaya Geç</button>
         <button id="copyLinkBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">Linki Kopyala</button>
         <button id="exportJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">Yedek İndir</button>
+        <button id="importJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-900 text-sm font-medium hover:bg-indigo-100">Yedek Yükle</button>
+        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
       </div>
     </header>
 
+    <!-- Özet Kartları -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Gider</div>
         <div id="kpiExpense" class="text-2xl font-bold text-rose-600 mt-1">0,00 ₺</div>
-        <div class="text-xs text-slate-500 mt-1">Mülk &amp; ortak harcamalar</div>
+        <div id="kpiExpenseSub" class="text-xs text-slate-500 mt-1">Mülk &amp; ortak harcamalar</div>
       </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Gelir</div>
         <div id="kpiIncome" class="text-2xl font-bold text-emerald-600 mt-1">0,00 ₺</div>
-        <div class="text-xs text-slate-500 mt-1">Mülk kira / gelir dağıtımları</div>
+        <div id="kpiIncomeSub" class="text-xs text-slate-500 mt-1">Mülk kira / gelir dağıtımları</div>
       </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Net Mahsup Hacmi</div>
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kalan Net Transfer</div>
         <div id="kpiTransferVolume" class="text-2xl font-bold text-slate-900 mt-1">0,00 ₺</div>
-        <div class="text-xs text-slate-500 mt-1">Önerilen toplam transfer</div>
+        <div class="text-xs text-slate-500 mt-1">Karşılıklı mahsup sonrası kalan</div>
       </div>
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
         <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kayıtlı Mülk / Kişi</div>
@@ -61,21 +65,35 @@
       </div>
     </section>
 
+    <!-- Sekme Menüsü -->
     <nav class="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-2xl p-2 shadow-sm">
       <button type="button" data-tab="overview" class="tab-btn active px-4 py-2 rounded-xl text-sm font-medium">Genel &amp; Mahsuplaşma</button>
+      <button type="button" data-tab="myview" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Kişisel Durum &amp; Akışım</button>
       <button type="button" data-tab="properties" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Mülkler &amp; Hisseler</button>
       <button type="button" data-tab="people" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Kişiler</button>
     </nav>
 
+    <!-- SEKME 1: GENEL & MAHSUPLAŞMA -->
     <main id="tab-overview" class="space-y-6">
+      <!-- Seçili Kişi Hızlı Özet Bandı -->
+      <section id="personalBanner" class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-xs uppercase tracking-wider text-slate-400">Seçili Kişi Görünümü: <strong id="bannerUserName" class="text-white">Rıdvan</strong></div>
+          <div id="bannerSummaryText" class="text-sm sm:text-base font-medium text-slate-100">Net bakiye hesaplanıyor...</div>
+        </div>
+        <div id="bannerActionList" class="flex flex-wrap gap-2 text-xs"></div>
+      </section>
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Yeni / Düzenlenen Kayıt Formu -->
         <section class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-lg font-bold">Yeni Gelir / Gider Kaydı</h2>
-            <span class="text-xs text-slate-500">Hisse oranlı otomatik dağıtım</span>
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="entryFormTitle" class="text-lg font-bold">Yeni Gelir / Gider Kaydı</h2>
+            <button type="button" id="cancelEditEntryBtn" class="hidden text-xs px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200">Düzenlemeyi İptal Et</button>
           </div>
 
           <form id="entryForm" class="space-y-3.5">
+            <input id="editingEntryId" type="hidden" value="" />
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1">İşlem Türü</label>
@@ -122,29 +140,65 @@
 
             <div id="propertySplitPreview" class="hidden border border-indigo-200 bg-indigo-50/60 rounded-xl p-3 text-xs text-indigo-950 space-y-1"></div>
 
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">Kaydı Ekle ve Dağıt</button>
+            <button id="entrySubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">Kaydı Ekle ve Dağıt</button>
           </form>
         </section>
 
+        <!-- Net Bakiye & Karşılıklı Netleştirilmiş Mahsuplaşma -->
         <section class="lg:col-span-7 space-y-6">
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-            <h2 class="text-lg font-bold">Kişi Bazlı Net Durum (Genel Oda)</h2>
-            <p class="text-xs text-slate-500">Pozitif bakiye: alacaklı / net payı fazla • Negatif bakiye: borçlu / net payı eksik</p>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h2 class="text-lg font-bold">Kişi Bazlı Net Durum (Genel Oda)</h2>
+              <span class="text-xs text-slate-500">Yapılan ödemeler düşülmüş net bakiyeler</span>
+            </div>
+            <p class="text-xs text-slate-500">Pozitif (+): alacaklı • Negatif (-): borçlu • Tüm karşılıklı alacak/borçlar tek net bakiyede birleştirilir.</p>
             <div id="balancesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
           </div>
 
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-            <h2 class="text-lg font-bold">Önerilen Mahsuplaşma Transferleri (Genel Oda)</h2>
-            <div id="transfersList" class="space-y-2"></div>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-lg font-bold">Minimum Transferle Mahsuplaşma</h2>
+                <p class="text-xs text-slate-500">Karşılıklı borçlar birbirinden düşülerek en az sayıda para gönderimi hesaplanır</p>
+              </div>
+              <button type="button" id="copySummaryBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-medium hover:bg-slate-50">Özeti Kopyala</button>
+            </div>
+            <div id="transfersList" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Yapılan Mahsup Ödemeleri Geçmişi -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-base font-bold">Kaydedilen Mahsup Ödemeleri</h2>
+                <p class="text-xs text-slate-500">Onaylanan veya kısmi ödemeler bakiyeden düşülür; sonraki yeni gelir/giderler ayrı hesaplanır</p>
+              </div>
+              <button type="button" id="toggleManualPaymentBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 font-medium hover:bg-slate-50">+ Kısmi / Manuel Ödeme Gir</button>
+            </div>
+
+            <form id="manualPaymentForm" class="hidden space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="payFromSelect" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"></select>
+                <select id="payToSelect" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"></select>
+                <input id="payAmountInput" type="number" step="0.01" min="0.01" required placeholder="Tutar (₺)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="payNoteInput" type="text" placeholder="Not (opsiyonel, örn: FAST ile kısmi ödeme)" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
+                <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Ödemeyi Kaydet</button>
+              </div>
+            </form>
+
+            <div id="settlementsHistoryList" class="space-y-2"></div>
           </div>
         </section>
       </div>
 
+      <!-- Seçili Mülke Özel Mahsuplaşma Alanı -->
       <section id="propertySettlementCard" class="hidden bg-indigo-50/50 border border-indigo-200 rounded-2xl p-5 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h2 id="propSettlementTitle" class="text-lg font-bold text-slate-900">Mülk Özel Mahsuplaşması</h2>
-            <p id="propSettlementSubtitle" class="text-xs text-slate-600">Yalnızca bu mülkte hissesi bulunan ortakların gelir/gider dağılımı ve kendi aralarındaki transferler</p>
+            <p id="propSettlementSubtitle" class="text-xs text-slate-600">Yalnızca bu mülkte hissesi bulunan ortakların gelir/gider dağılımı ve minimum transfer listesi</p>
           </div>
           <div id="propSettlementTotals" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
         </div>
@@ -156,16 +210,23 @@
           </div>
 
           <div class="lg:col-span-6 bg-white border border-indigo-100 rounded-xl p-4 space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Mülk İçi Mahsuplaşma Transferleri</div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Mülk İçi Minimum Transferler</div>
             <div id="propTransfersList" class="space-y-2"></div>
           </div>
         </div>
       </section>
 
+      <!-- Kayıt Geçmişi (Mülk + Dönem / Ay Filtreli) -->
       <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <h2 class="text-lg font-bold">Gelir &amp; Gider Kayıtları</h2>
-          <select id="filterPropertySelect" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white w-full sm:w-64"></select>
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Gelir &amp; Gider Kayıtları</h2>
+            <p id="filteredPeriodSummary" class="text-xs text-slate-500">Tüm dönemler gösteriliyor</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filterMonthSelect" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"></select>
+            <select id="filterPropertySelect" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"></select>
+          </div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left border-collapse">
@@ -186,11 +247,53 @@
       </section>
     </main>
 
+    <!-- SEKME 2: KİŞİSEL DURUM & AKIŞIM -->
+    <section id="tab-myview" class="hidden space-y-6">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold"><span id="myViewTitleName">Rıdvan</span> — Kişisel Borç, Alacak &amp; İşlem Akışı</h2>
+            <p class="text-xs text-slate-500">Üst sağdaki "Ben" kutusundan başka bir kişi seçerek onun hesap akışını da görüntüleyebilirsin</p>
+          </div>
+          <div id="myViewKpis" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-5 border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-2.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Yapılması Gereken / Beklenen Transferler</div>
+            <div id="myViewTransfers" class="space-y-2"></div>
+          </div>
+
+          <div class="lg:col-span-7 border border-slate-200 rounded-xl p-4 space-y-2.5">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Kişisel İşlem ve Ödeme Akışı</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <th class="py-2 px-2">Tarih</th>
+                    <th class="py-2 px-2">İşlem / Açıklama</th>
+                    <th class="py-2 px-2">Mülk</th>
+                    <th class="py-2 px-2 text-right">Net Etki</th>
+                  </tr>
+                </thead>
+                <tbody id="myViewTimelineBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEKME 3: MÜLKLER & HİSSELER -->
     <section id="tab-properties" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-          <h2 class="text-lg font-bold">Yeni Mülk &amp; Hisse Oranı Ekle</h2>
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="propFormTitle" class="text-lg font-bold">Yeni Mülk &amp; Hisse Oranı Ekle</h2>
+            <button type="button" id="cancelEditPropBtn" class="hidden text-xs px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200">İptal</button>
+          </div>
           <form id="propertyForm" class="space-y-3">
+            <input id="editingPropId" type="hidden" value="" />
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Mülk Adı</label>
               <input id="propName" type="text" required placeholder="Örn: Alanya Oba Daire" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
@@ -211,7 +314,7 @@
                 <strong id="propShareTotal" class="text-slate-900">0%</strong>
               </div>
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Mülkü Kaydet</button>
+            <button id="propSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Mülkü Kaydet</button>
           </form>
         </div>
 
@@ -221,6 +324,7 @@
       </div>
     </section>
 
+    <!-- SEKME 4: KİŞİLER -->
     <section id="tab-people" class="hidden">
       <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm max-w-2xl space-y-4">
         <h2 class="text-lg font-bold">Ortak Kişiler</h2>
@@ -250,7 +354,8 @@
     let state = {
       people: [...DEFAULT_PEOPLE],
       properties: [],
-      entries: []
+      entries: [],
+      settlements: []
     };
 
     const $ = (id) => document.getElementById(id);
@@ -267,7 +372,8 @@
       const people = Array.isArray(data.people) && data.people.length ? data.people : [...DEFAULT_PEOPLE];
       const properties = Array.isArray(data.properties) ? data.properties : [];
       const entries = Array.isArray(data.entries) ? data.entries : [];
-      return { people, properties, entries };
+      const settlements = Array.isArray(data.settlements) ? data.settlements : [];
+      return { people, properties, entries, settlements };
     }
 
     function persistState() {
@@ -299,7 +405,7 @@
         (snap) => {
           const val = snap.val();
           if (!val) {
-            state = { people: [...DEFAULT_PEOPLE], properties: [], entries: [] };
+            state = { people: [...DEFAULT_PEOPLE], properties: [], entries: [], settlements: [] };
             roomRef.set(state);
           } else {
             state = normalizeRoomData(val);
@@ -317,6 +423,21 @@
       );
     }
 
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      $("tab-overview").classList.toggle("hidden", tabName !== "overview");
+      $("tab-myview").classList.toggle("hidden", tabName !== "myview");
+      $("tab-properties").classList.toggle("hidden", tabName !== "properties");
+      $("tab-people").classList.toggle("hidden", tabName !== "people");
+    }
+
+    /*
+     * Minimum Transfer Algoritması:
+     * Karşılıklı borç ve alacakları tek net bakiyede birleştirip
+     * önce birebir eşleşen tutarları, ardından kalan bakiyeleri en az sayıda transferle kapatır.
+     */
     function buildTransfersFromBalances(balances) {
       const debtors = [];
       const creditors = [];
@@ -330,9 +451,30 @@
       creditors.sort((a, b) => b.amount - a.amount);
 
       const transfers = [];
+
+      for (let d = 0; d < debtors.length; d++) {
+        if (debtors[d].amount < 0.01) continue;
+        for (let c = 0; c < creditors.length; c++) {
+          if (creditors[c].amount < 0.01) continue;
+          if (Math.abs(debtors[d].amount - creditors[c].amount) < 0.01) {
+            const pay = round2(debtors[d].amount);
+            transfers.push({ from: debtors[d].person, to: creditors[c].person, amount: pay });
+            debtors[d].amount = 0;
+            creditors[c].amount = 0;
+            break;
+          }
+        }
+      }
+
+      debtors.sort((a, b) => b.amount - a.amount);
+      creditors.sort((a, b) => b.amount - a.amount);
+
       let i = 0;
       let j = 0;
       while (i < debtors.length && j < creditors.length) {
+        if (debtors[i].amount < 0.01) { i++; continue; }
+        if (creditors[j].amount < 0.01) { j++; continue; }
+
         const pay = Math.min(debtors[i].amount, creditors[j].amount);
         if (pay >= 0.01) {
           transfers.push({
@@ -346,6 +488,7 @@
         if (debtors[i].amount < 0.01) i++;
         if (creditors[j].amount < 0.01) j++;
       }
+
       return transfers;
     }
 
@@ -384,7 +527,7 @@
       return shares;
     }
 
-    function calculateLedger(entriesSubset = state.entries, participants = state.people) {
+    function calculateLedger(entriesSubset = state.entries, participants = state.people, settlementsSubset = state.settlements) {
       const balances = {};
       participants.forEach((p) => { balances[p] = 0; });
 
@@ -411,6 +554,17 @@
         });
       });
 
+      settlementsSubset.forEach((st) => {
+        const amt = Number(st.amount || 0);
+        if (amt <= 0) return;
+        if (st.from && balances[st.from] !== undefined) {
+          balances[st.from] += amt;
+        }
+        if (st.to && balances[st.to] !== undefined) {
+          balances[st.to] -= amt;
+        }
+      });
+
       const transfers = buildTransfersFromBalances(balances);
       const transferVolume = round2(transfers.reduce((sum, t) => sum + t.amount, 0));
 
@@ -423,64 +577,115 @@
       };
     }
 
+    function formatMonthLabel(ym) {
+      if (!ym || ym.length < 7) return ym;
+      const [y, m] = ym.split("-");
+      const months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+      const idx = Number(m) - 1;
+      return (months[idx] || m) + " " + y;
+    }
+
     function syncSelectors() {
       const userSel = $("currentUserSelect");
       userSel.innerHTML = state.people
         .map((p) => `<option value="${p}" ${p === currentUser ? "selected" : ""}>${p}</option>`)
         .join("");
 
-      const actorSel = $("entryActor");
-      const prevActor = actorSel.value || currentUser;
-      actorSel.innerHTML = state.people
-        .map((p) => `<option value="${p}" ${p === prevActor ? "selected" : ""}>${p}</option>`)
-        .join("");
+      const editingEntryId = $("editingEntryId").value;
+      if (!editingEntryId) {
+        const actorSel = $("entryActor");
+        const prevActor = actorSel.value || currentUser;
+        actorSel.innerHTML = state.people
+          .map((p) => `<option value="${p}" ${p === prevActor ? "selected" : ""}>${p}</option>`)
+          .join("");
 
-      const propSel = $("entryProperty");
-      const prevProp = propSel.value;
-      propSel.innerHTML =
-        `<option value="">Genel Ortak (Mülk Dışı)</option>` +
-        state.properties.map((pr) => `<option value="${pr.id}" ${pr.id === prevProp ? "selected" : ""}>${pr.name}</option>`).join("");
+        const propSel = $("entryProperty");
+        const prevProp = propSel.value;
+        propSel.innerHTML =
+          `<option value="">Genel Ortak (Mülk Dışı)</option>` +
+          state.properties.map((pr) => `<option value="${pr.id}" ${pr.id === prevProp ? "selected" : ""}>${pr.name}</option>`).join("");
+
+        const splitBox = $("splitCheckboxes");
+        const prevChecked = new Set([...document.querySelectorAll(".split-person-cb:checked")].map((c) => c.value));
+        const hasPrev = document.querySelectorAll(".split-person-cb").length > 0;
+        splitBox.innerHTML = state.people
+          .map(
+            (p) => `
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" class="split-person-cb rounded border-slate-300" value="${p}" ${!hasPrev || prevChecked.has(p) ? "checked" : ""} />
+              <span>${p}</span>
+            </label>`
+          )
+          .join("");
+      }
+
+      const payFrom = $("payFromSelect");
+      const payTo = $("payToSelect");
+      const opts = state.people.map((p) => `<option value="${p}">${p}</option>`).join("");
+      payFrom.innerHTML = opts;
+      payTo.innerHTML = opts;
+      if (state.people.includes(currentUser)) payFrom.value = currentUser;
+      if (state.people.length > 1) {
+        const other = state.people.find((p) => p !== payFrom.value);
+        if (other) payTo.value = other;
+      }
 
       const filterSel = $("filterPropertySelect");
-      const prevFilter = filterSel.value;
+      const prevFilter = filterSel.value || "ALL";
       filterSel.innerHTML =
-        `<option value="ALL">Tüm Kayıtlar (Genel Oda)</option>` +
+        `<option value="ALL">Tüm Mülkler (Genel Oda)</option>` +
         `<option value="GENERAL">Genel Ortak (Mülk Dışı)</option>` +
-        state.properties.map((pr) => `<option value="${pr.id}" ${pr.id === prevFilter ? "selected" : ""}>Mülk: ${pr.name}</option>`).join("");
-      if (prevFilter && [...filterSel.options].some((o) => o.value === prevFilter)) {
+        state.properties.map((pr) => `<option value="${pr.id}">Mülk: ${pr.name}</option>`).join("");
+      if ([...filterSel.options].some((o) => o.value === prevFilter)) {
         filterSel.value = prevFilter;
       }
 
-      const splitBox = $("splitCheckboxes");
-      splitBox.innerHTML = state.people
-        .map(
-          (p) => `
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" class="split-person-cb rounded border-slate-300" value="${p}" checked />
-            <span>${p}</span>
-          </label>`
-        )
-        .join("");
+      const monthSel = $("filterMonthSelect");
+      const prevMonth = monthSel.value || "ALL";
+      const monthsSet = new Set(
+        state.entries
+          .map((e) => (e.date || "").slice(0, 7))
+          .filter((ym) => /^\d{4}-\d{2}$/.test(ym))
+      );
+      const sortedMonths = [...monthsSet].sort().reverse();
+      monthSel.innerHTML =
+        `<option value="ALL">Tüm Dönemler / Aylar</option>` +
+        sortedMonths.map((ym) => `<option value="${ym}">${formatMonthLabel(ym)}</option>`).join("");
+      if ([...monthSel.options].some((o) => o.value === prevMonth)) {
+        monthSel.value = prevMonth;
+      }
 
-      const sharesInputs = $("propSharesInputs");
-      sharesInputs.innerHTML = state.people
-        .map(
-          (p) => `
-          <div class="flex items-center justify-between gap-2 text-sm border border-slate-100 rounded-lg px-2.5 py-1.5 bg-slate-50/60">
-            <div class="flex flex-col">
-              <span class="font-medium text-slate-800">${p}</span>
-              <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
-                <input type="checkbox" data-income-only-person="${p}" class="prop-income-only-cb rounded border-slate-300" />
-                <span>Sadece Gelir (Gidere Ortak Yok)</span>
-              </label>
-            </div>
-            <div class="flex items-center gap-1">
-              <input type="number" step="0.01" min="0" max="100" data-share-person="${p}" value="0" class="prop-share-input w-20 border border-slate-300 rounded-lg px-2 py-1 text-right text-sm bg-white" />
-              <span class="text-xs text-slate-500">%</span>
-            </div>
-          </div>`
-        )
-        .join("");
+      const editingPropId = $("editingPropId").value;
+      if (!editingPropId) {
+        const sharesInputs = $("propSharesInputs");
+        const existingValues = {};
+        const existingIncomeOnly = {};
+        document.querySelectorAll(".prop-share-input").forEach((inp) => {
+          existingValues[inp.dataset.sharePerson] = inp.value;
+        });
+        document.querySelectorAll(".prop-income-only-cb").forEach((cb) => {
+          existingIncomeOnly[cb.dataset.incomeOnlyPerson] = cb.checked;
+        });
+
+        sharesInputs.innerHTML = state.people
+          .map(
+            (p) => `
+            <div class="flex items-center justify-between gap-2 text-sm border border-slate-100 rounded-lg px-2.5 py-1.5 bg-slate-50/60">
+              <div class="flex flex-col">
+                <span class="font-medium text-slate-800">${p}</span>
+                <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" data-income-only-person="${p}" class="prop-income-only-cb rounded border-slate-300" ${existingIncomeOnly[p] ? "checked" : ""} />
+                  <span>Sadece Gelir (Gidere Ortak Yok)</span>
+                </label>
+              </div>
+              <div class="flex items-center gap-1">
+                <input type="number" step="0.01" min="0" max="100" data-share-person="${p}" value="${existingValues[p] ?? 0}" class="prop-share-input w-20 border border-slate-300 rounded-lg px-2 py-1 text-right text-sm bg-white" />
+                <span class="text-xs text-slate-500">%</span>
+              </div>
+            </div>`
+          )
+          .join("");
+      }
 
       updateShareTotal();
       updatePropertySplitPreview();
@@ -540,8 +745,234 @@
       box.innerHTML = `<div class="font-semibold">${prop.name} — ${isIncome ? "Gelir" : "Gider"} Dağılımı:</div><ul class="list-disc pl-4 space-y-0.5">${lines}</ul>${excludedNote}`;
     }
 
+    function startEditEntry(entryId) {
+      const entry = state.entries.find((e) => e.id === entryId);
+      if (!entry) return;
+
+      switchTab("overview");
+      $("editingEntryId").value = entry.id;
+      $("entryFormTitle").textContent = "Kaydı Düzenle";
+      $("entrySubmitBtn").textContent = "Değişiklikleri Kaydet";
+      $("cancelEditEntryBtn").classList.remove("hidden");
+
+      $("entryActor").innerHTML = state.people
+        .map((p) => `<option value="${p}">${p}</option>`)
+        .join("");
+      $("entryProperty").innerHTML =
+        `<option value="">Genel Ortak (Mülk Dışı)</option>` +
+        state.properties.map((pr) => `<option value="${pr.id}">${pr.name}</option>`).join("");
+
+      const selectedSet = new Set(Array.isArray(entry.splitWith) && entry.splitWith.length ? entry.splitWith : state.people);
+      $("splitCheckboxes").innerHTML = state.people
+        .map(
+          (p) => `
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" class="split-person-cb rounded border-slate-300" value="${p}" ${selectedSet.has(p) ? "checked" : ""} />
+            <span>${p}</span>
+          </label>`
+        )
+        .join("");
+
+      $("entryType").value = entry.type || "expense";
+      $("entryProperty").value = entry.propertyId || "";
+      $("entryActor").value = entry.actor || state.people[0];
+      $("entryAmount").value = entry.amount;
+      $("entryDesc").value = entry.desc || "";
+      $("entryDate").value = entry.date || new Date().toISOString().slice(0, 10);
+
+      updatePropertySplitPreview();
+      $("entryForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function resetEntryForm() {
+      $("editingEntryId").value = "";
+      $("entryFormTitle").textContent = "Yeni Gelir / Gider Kaydı";
+      $("entrySubmitBtn").textContent = "Kaydı Ekle ve Dağıt";
+      $("cancelEditEntryBtn").classList.add("hidden");
+      $("entryAmount").value = "";
+      $("entryDesc").value = "";
+      $("entryDate").value = new Date().toISOString().slice(0, 10);
+      syncSelectors();
+    }
+
+    function startEditProperty(propId) {
+      const prop = state.properties.find((p) => p.id === propId);
+      if (!prop) return;
+
+      switchTab("properties");
+      $("editingPropId").value = prop.id;
+      $("propFormTitle").textContent = "Mülk & Hisseleri Düzenle";
+      $("propSubmitBtn").textContent = "Mülk Değişikliklerini Kaydet";
+      $("cancelEditPropBtn").classList.remove("hidden");
+
+      $("propName").value = prop.name || "";
+      $("propPurchasePrice").value = prop.purchasePrice || "";
+
+      $("propSharesInputs").innerHTML = state.people
+        .map((p) => {
+          const pctVal = Number(prop.shares?.[p] || 0);
+          const onlyInc = isIncomeOnlyForPerson(prop, p);
+          return `
+            <div class="flex items-center justify-between gap-2 text-sm border border-slate-100 rounded-lg px-2.5 py-1.5 bg-slate-50/60">
+              <div class="flex flex-col">
+                <span class="font-medium text-slate-800">${p}</span>
+                <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
+                  <input type="checkbox" data-income-only-person="${p}" class="prop-income-only-cb rounded border-slate-300" ${onlyInc ? "checked" : ""} />
+                  <span>Sadece Gelir (Gidere Ortak Yok)</span>
+                </label>
+              </div>
+              <div class="flex items-center gap-1">
+                <input type="number" step="0.01" min="0" max="100" data-share-person="${p}" value="${pctVal}" class="prop-share-input w-20 border border-slate-300 rounded-lg px-2 py-1 text-right text-sm bg-white" />
+                <span class="text-xs text-slate-500">%</span>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      updateShareTotal();
+      $("propertyForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function resetPropertyForm() {
+      $("editingPropId").value = "";
+      $("propFormTitle").textContent = "Yeni Mülk & Hisse Oranı Ekle";
+      $("propSubmitBtn").textContent = "Mülkü Kaydet";
+      $("cancelEditPropBtn").classList.add("hidden");
+      $("propName").value = "";
+      $("propPurchasePrice").value = "";
+      document.querySelectorAll(".prop-share-input").forEach((inp) => { inp.value = "0"; });
+      document.querySelectorAll(".prop-income-only-cb").forEach((cb) => { cb.checked = false; });
+      syncSelectors();
+    }
+
+    function renderPersonalSummaryAndFlow(ledger) {
+      const me = currentUser;
+      const myBal = round2(ledger.balances[me] || 0);
+      const myIncoming = ledger.transfers.filter((t) => t.to === me);
+      const myOutgoing = ledger.transfers.filter((t) => t.from === me);
+
+      $("bannerUserName").textContent = me;
+      $("myViewTitleName").textContent = me;
+
+      if (myBal > 0.01) {
+        $("bannerSummaryText").innerHTML = `Net <strong class="text-emerald-400">${fmtMoney(myBal)}</strong> alacaklısın.`;
+      } else if (myBal < -0.01) {
+        $("bannerSummaryText").innerHTML = `Net <strong class="text-rose-400">${fmtMoney(Math.abs(myBal))}</strong> borçlusun.`;
+      } else {
+        $("bannerSummaryText").innerHTML = `Hesabın şu an <strong class="text-emerald-300">dengede (0,00 ₺)</strong>.`;
+      }
+
+      const badges = [];
+      myOutgoing.forEach((t) => {
+        badges.push(`<span class="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-100">Göndereceğin: <strong>${t.to}</strong> (${fmtMoney(t.amount)})</span>`);
+      });
+      myIncoming.forEach((t) => {
+        badges.push(`<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100">Alacağın: <strong>${t.from}</strong> (${fmtMoney(t.amount)})</span>`);
+      });
+      if (!badges.length) {
+        badges.push(`<span class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300">Bekleyen transferin yok</span>`);
+      }
+      $("bannerActionList").innerHTML = badges.join("");
+
+      const totalToSend = round2(myOutgoing.reduce((s, t) => s + t.amount, 0));
+      const totalToReceive = round2(myIncoming.reduce((s, t) => s + t.amount, 0));
+
+      $("myViewKpis").innerHTML = `
+        <span class="px-3 py-1 rounded-full ${myBal >= 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">Net Durum: ${fmtMoney(myBal)}</span>
+        <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Alacak: ${fmtMoney(totalToReceive)}</span>
+        <span class="px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Borç: ${fmtMoney(totalToSend)}</span>
+      `;
+
+      const personalTransfersHtml = [];
+      myOutgoing.forEach((t) => {
+        personalTransfersHtml.push(`
+          <div class="flex items-center justify-between gap-2 bg-white border border-rose-200 rounded-xl p-3 text-sm">
+            <div>
+              <span class="text-xs font-semibold text-rose-600 block">Ödeme Yapacaksın</span>
+              <strong>${t.to}</strong> kişisine <strong>${fmtMoney(t.amount)}</strong>
+            </div>
+            <button type="button" data-settle-from="${t.from}" data-settle-to="${t.to}" data-settle-amount="${t.amount}" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Ödendi İşaretle</button>
+          </div>`);
+      });
+      myIncoming.forEach((t) => {
+        personalTransfersHtml.push(`
+          <div class="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl p-3 text-sm">
+            <div>
+              <span class="text-xs font-semibold text-emerald-600 block">Tahsil Edeceksin</span>
+              <strong>${t.from}</strong> kişisinden <strong>${fmtMoney(t.amount)}</strong>
+            </div>
+            <button type="button" data-settle-from="${t.from}" data-settle-to="${t.to}" data-settle-amount="${t.amount}" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Tahsil Edildi</button>
+          </div>`);
+      });
+      $("myViewTransfers").innerHTML = personalTransfersHtml.length
+        ? personalTransfersHtml.join("")
+        : `<div class="text-sm text-slate-500">Şu an senin için bekleyen borç veya alacak transferi yok.</div>`;
+
+      const events = [];
+      state.entries.forEach((entry) => {
+        const amount = Number(entry.amount || 0);
+        if (amount <= 0) return;
+        const isIncome = entry.type === "income";
+        const shares = getEntryShares(entry, state.people);
+        const myShare = Number(shares[me] || 0);
+        const isActor = entry.actor === me;
+
+        if (!isActor && myShare <= 0) return;
+
+        let netImpact = 0;
+        if (isActor) netImpact += isIncome ? -amount : amount;
+        if (myShare > 0) netImpact += isIncome ? myShare : -myShare;
+        netImpact = round2(netImpact);
+
+        const prop = entry.propertyId ? state.properties.find((p) => p.id === entry.propertyId) : null;
+        const detailParts = [];
+        if (isActor) detailParts.push(isIncome ? `Tahsil ettin (${fmtMoney(amount)})` : `Ödedin (${fmtMoney(amount)})`);
+        if (myShare > 0) detailParts.push(isIncome ? `Gelir payın (+${fmtMoney(myShare)})` : `Gider payın (-${fmtMoney(myShare)})`);
+
+        events.push({
+          date: entry.date || "-",
+          title: `${entry.desc} <span class="text-xs text-slate-500 block">${detailParts.join(" • ")}</span>`,
+          propName: prop ? prop.name : "Genel Ortak",
+          netImpact
+        });
+      });
+
+      state.settlements.forEach((st) => {
+        if (st.from !== me && st.to !== me) return;
+        const amt = Number(st.amount || 0);
+        const isSender = st.from === me;
+        const noteText = st.note ? `<span class="text-xs text-slate-500 block">Not: ${st.note}</span>` : "";
+        events.push({
+          date: st.date || "-",
+          title: (isSender
+            ? `Mahsup Ödemesi Gönderildi → <strong>${st.to}</strong>`
+            : `Mahsup Ödemesi Alındı ← <strong>${st.from}</strong>`) + noteText,
+          propName: "Mahsuplaşma",
+          netImpact: round2(isSender ? amt : -amt)
+        });
+      });
+
+      $("myViewTimelineBody").innerHTML = events.length
+        ? [...events]
+            .reverse()
+            .map((ev) => {
+              const color = ev.netImpact > 0.01 ? "text-emerald-600" : ev.netImpact < -0.01 ? "text-rose-600" : "text-slate-600";
+              const sign = ev.netImpact > 0.01 ? "+" : "";
+              return `
+                <tr>
+                  <td class="py-2.5 px-2 whitespace-nowrap text-slate-600">${ev.date}</td>
+                  <td class="py-2.5 px-2 text-slate-800">${ev.title}</td>
+                  <td class="py-2.5 px-2 text-slate-600">${ev.propName}</td>
+                  <td class="py-2.5 px-2 text-right font-semibold ${color}">${sign}${fmtMoney(ev.netImpact)}</td>
+                </tr>`;
+            })
+            .join("")
+        : `<tr><td colspan="4" class="py-6 text-center text-slate-500">Bu kişi için henüz işlem kaydı bulunmuyor.</td></tr>`;
+    }
+
     function renderPropertySettlement() {
       const filterVal = $("filterPropertySelect").value || "ALL";
+      const filterMonth = $("filterMonthSelect").value || "ALL";
       const card = $("propertySettlementCard");
       const selectedProp = state.properties.find((p) => p.id === filterVal);
 
@@ -551,7 +982,11 @@
       }
 
       card.classList.remove("hidden");
-      const propEntries = state.entries.filter((e) => e.propertyId === selectedProp.id);
+      const propEntries = state.entries.filter((e) => {
+        if (e.propertyId !== selectedProp.id) return false;
+        if (filterMonth !== "ALL" && !(e.date || "").startsWith(filterMonth)) return false;
+        return true;
+      });
       const shareholderNames = Object.entries(selectedProp.shares || {})
         .filter(([person, pct]) => state.people.includes(person) && Number(pct) > 0)
         .map(([person]) => person);
@@ -560,9 +995,9 @@
       const participants = [...new Set([...shareholderNames, ...propActors])];
       const activeParticipants = participants.length ? participants : state.people;
 
-      const propLedger = calculateLedger(propEntries, activeParticipants);
+      const propLedger = calculateLedger(propEntries, activeParticipants, []);
 
-      $("propSettlementTitle").textContent = `${selectedProp.name} — Mülk Özel Mahsuplaşması`;
+      $("propSettlementTitle").textContent = `${selectedProp.name} — Mülk Özel Mahsuplaşması${filterMonth !== "ALL" ? " (" + formatMonthLabel(filterMonth) + ")" : ""}`;
       $("propSettlementSubtitle").textContent = shareholderNames.length
         ? `Hissedarlar: ${shareholderNames.join(", ")}`
         : "Bu mülk için tanımlı hissedar payı bulunmuyor";
@@ -606,22 +1041,26 @@
 
     function renderAll() {
       syncSelectors();
-      const { balances, transfers, totalExpense, totalIncome, transferVolume } = calculateLedger(state.entries, state.people);
+      const ledger = calculateLedger(state.entries, state.people, state.settlements);
+      const { balances, transfers, totalExpense, totalIncome, transferVolume } = ledger;
 
       $("kpiExpense").textContent = fmtMoney(totalExpense);
       $("kpiIncome").textContent = fmtMoney(totalIncome);
       $("kpiTransferVolume").textContent = fmtMoney(transferVolume);
       $("kpiCounts").textContent = `${state.properties.length} / ${state.people.length}`;
 
+      renderPersonalSummaryAndFlow(ledger);
+
       $("balancesGrid").innerHTML = state.people
         .map((person) => {
           const val = round2(balances[person] || 0);
+          const isMe = person === currentUser;
           const color = val > 0.01 ? "text-emerald-600" : val < -0.01 ? "text-rose-600" : "text-slate-600";
           const tag = val > 0.01 ? "Alacaklı / Net +" : val < -0.01 ? "Borçlu / Net -" : "Dengede";
           return `
-            <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+            <div class="border ${isMe ? "border-slate-900 bg-slate-50" : "border-slate-200"} rounded-xl p-3 flex items-center justify-between">
               <div>
-                <div class="font-semibold text-sm">${person}</div>
+                <div class="font-semibold text-sm">${person} ${isMe ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-900 text-white ml-1">Sen</span>` : ""}</div>
                 <div class="text-xs text-slate-500">${tag}</div>
               </div>
               <div class="font-bold text-sm ${color}">${fmtMoney(val)}</div>
@@ -633,22 +1072,48 @@
         ? transfers
             .map(
               (t) => `
-              <div class="flex items-center justify-between border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50">
+              <div class="flex items-center justify-between gap-2 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50">
                 <div><strong class="text-rose-700">${t.from}</strong> → <strong class="text-emerald-700">${t.to}</strong></div>
-                <div class="font-bold text-slate-900">${fmtMoney(t.amount)}</div>
+                <div class="flex items-center gap-2.5">
+                  <span class="font-bold text-slate-900">${fmtMoney(t.amount)}</span>
+                  <button type="button" data-settle-from="${t.from}" data-settle-to="${t.to}" data-settle-amount="${t.amount}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Ödendi</button>
+                </div>
               </div>`
             )
             .join("")
-        : `<div class="text-sm text-slate-500">Şu an mahsuplaşma transferi gerekmiyor.</div>`;
+        : `<div class="text-sm text-slate-500">Tüm hesaplar dengede, mahsuplaşma transferi gerekmiyor.</div>`;
+
+      $("settlementsHistoryList").innerHTML = state.settlements.length
+        ? [...state.settlements]
+            .reverse()
+            .map(
+              (st) => `
+              <div class="flex items-center justify-between gap-2 border border-emerald-100 bg-emerald-50/50 rounded-xl px-3 py-2 text-xs">
+                <div>
+                  <span class="text-slate-500 mr-1.5">${st.date || "-"}</span>
+                  <strong>${st.from}</strong> → <strong>${st.to}</strong> kişisine <strong>${fmtMoney(st.amount)}</strong> ödedi
+                  ${st.note ? `<span class="text-slate-600 ml-1">(${st.note})</span>` : ""}
+                </div>
+                <button type="button" data-delete-settlement="${st.id}" class="text-rose-600 hover:underline whitespace-nowrap">Geri Al</button>
+              </div>`
+            )
+            .join("")
+        : `<div class="text-xs text-slate-500">Henüz kaydedilmiş mahsup ödemesi yok.</div>`;
 
       renderPropertySettlement();
 
       const filterVal = $("filterPropertySelect").value || "ALL";
+      const filterMonth = $("filterMonthSelect").value || "ALL";
       const filteredEntries = state.entries.filter((e) => {
-        if (filterVal === "ALL") return true;
-        if (filterVal === "GENERAL") return !e.propertyId;
-        return e.propertyId === filterVal;
+        if (filterVal === "GENERAL" && e.propertyId) return false;
+        if (filterVal !== "ALL" && filterVal !== "GENERAL" && e.propertyId !== filterVal) return false;
+        if (filterMonth !== "ALL" && !(e.date || "").startsWith(filterMonth)) return false;
+        return true;
       });
+
+      const periodExp = round2(filteredEntries.filter((e) => e.type !== "income").reduce((s, e) => s + Number(e.amount || 0), 0));
+      const periodInc = round2(filteredEntries.filter((e) => e.type === "income").reduce((s, e) => s + Number(e.amount || 0), 0));
+      $("filteredPeriodSummary").textContent = `${filteredEntries.length} kayıt • Filtre Geliri: ${fmtMoney(periodInc)} • Filtre Gideri: ${fmtMoney(periodExp)}`;
 
       $("entriesTableBody").innerHTML = filteredEntries.length
         ? [...filteredEntries]
@@ -668,13 +1133,14 @@
                   <td class="py-2.5 px-2 text-slate-700">${e.desc}</td>
                   <td class="py-2.5 px-2 text-slate-700">${e.actor}</td>
                   <td class="py-2.5 px-2 text-right font-semibold ${isIncome ? "text-emerald-700" : "text-rose-700"}">${fmtMoney(e.amount)}</td>
-                  <td class="py-2.5 px-2 text-right">
+                  <td class="py-2.5 px-2 text-right whitespace-nowrap space-x-2">
+                    <button type="button" data-edit-entry="${e.id}" class="text-xs text-indigo-600 font-medium hover:underline">Düzenle</button>
                     <button type="button" data-delete-entry="${e.id}" class="text-xs text-rose-600 hover:underline">Sil</button>
                   </td>
                 </tr>`;
             })
             .join("")
-        : `<tr><td colspan="7" class="py-6 text-center text-slate-500">Henüz kayıt bulunmuyor.</td></tr>`;
+        : `<tr><td colspan="7" class="py-6 text-center text-slate-500">Seçili filtreye uygun kayıt bulunmuyor.</td></tr>`;
 
       $("propertiesList").innerHTML = state.properties.length
         ? state.properties
@@ -695,8 +1161,9 @@
                   const onlyIncome = isIncomeOnlyForPerson(prop, person);
                   const incShare = propInc * (Number(pct) / 100);
                   const expShare = onlyIncome || expensePctSum <= 0 ? 0 : propExp * (Number(pct) / expensePctSum);
+                  const personNet = round2(incShare - expShare);
                   return `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs text-slate-700">
-                    <strong>${person}</strong>: %${round2(pct)}${onlyIncome ? " (Sadece Gelir)" : ""} • Gider: ${fmtMoney(expShare)} • Gelir: ${fmtMoney(incShare)}
+                    <strong>${person}</strong>: %${round2(pct)}${onlyIncome ? " (Sadece Gelir)" : ""} • Gider: ${fmtMoney(expShare)} • Gelir: ${fmtMoney(incShare)} • Net: <strong class="${personNet >= 0 ? "text-emerald-700" : "text-rose-700"}">${fmtMoney(personNet)}</strong>
                   </span>`;
                 })
                 .join("");
@@ -708,7 +1175,10 @@
                       <h3 class="text-base font-bold text-slate-900">${prop.name}</h3>
                       <div class="text-xs text-slate-500">${prop.purchasePrice ? "Alış Bedeli: " + fmtMoney(prop.purchasePrice) : "Alış bedeli girilmemiş"}</div>
                     </div>
-                    <button type="button" data-delete-prop="${prop.id}" class="text-xs text-rose-600 hover:underline">Mülkü Sil</button>
+                    <div class="space-x-2 whitespace-nowrap">
+                      <button type="button" data-edit-prop="${prop.id}" class="text-xs text-indigo-600 font-medium hover:underline">Düzenle</button>
+                      <button type="button" data-delete-prop="${prop.id}" class="text-xs text-rose-600 hover:underline">Mülkü Sil</button>
+                    </div>
                   </div>
                   <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-xl">
                     <div><span class="text-slate-500 block">Mülk Gideri</span><strong class="text-rose-600">${fmtMoney(propExp)}</strong></div>
@@ -732,21 +1202,33 @@
         .join("");
     }
 
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        const tab = btn.dataset.tab;
-        $("tab-overview").classList.toggle("hidden", tab !== "overview");
-        $("tab-properties").classList.toggle("hidden", tab !== "properties");
-        $("tab-people").classList.toggle("hidden", tab !== "people");
+    function recordSettlement(from, to, amount, note = "") {
+      const cleanAmt = round2(amount);
+      if (!from || !to || from === to || cleanAmt <= 0) return;
+      state.settlements.push({
+        id: "stl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        from,
+        to,
+        amount: cleanAmt,
+        note: (note || "").trim(),
+        date: new Date().toISOString().slice(0, 10)
       });
+      persistState();
+      renderAll();
+    }
+
+    // Olay Dinleyicileri
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
     $("currentUserSelect").addEventListener("change", (e) => {
       currentUser = e.target.value;
       localStorage.setItem("hesap_user", currentUser);
-      $("entryActor").value = currentUser;
+      if (!$("editingEntryId").value) {
+        $("entryActor").value = currentUser;
+      }
+      renderAll();
     });
 
     $("switchRoomBtn").addEventListener("click", () => connectRoom($("roomInput").value));
@@ -756,24 +1238,117 @@
       alert("Oda bağlantısı kopyalandı.");
     });
 
+    $("copySummaryBtn").addEventListener("click", () => {
+      const ledger = calculateLedger(state.entries, state.people, state.settlements);
+      const lines = [
+        `📊 Ortak Hesap & Mahsuplaşma Özeti (${currentRoom})`,
+        `• Toplam Gelir: ${fmtMoney(ledger.totalIncome)}`,
+        `• Toplam Gider: ${fmtMoney(ledger.totalExpense)}`,
+        `• Kalan Net Transfer: ${fmtMoney(ledger.transferVolume)}`,
+        "",
+        "💸 Yapılacak Transferler:"
+      ];
+      if (ledger.transfers.length) {
+        ledger.transfers.forEach((t) => {
+          lines.push(`- ${t.from} → ${t.to}: ${fmtMoney(t.amount)}`);
+        });
+      } else {
+        lines.push("- Tüm hesaplar dengede.");
+      }
+      navigator.clipboard?.writeText(lines.join("
+"));
+      alert("Mahsuplaşma özeti panoya kopyalandı.");
+    });
+
     $("exportJsonBtn").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `hesap-yedek-${currentRoom}.json`;
+      a.download = `hesap-yedek-${currentRoom}-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
+    });
+
+    $("importJsonBtn").addEventListener("click", () => {
+      $("importJsonInput").click();
+    });
+
+    $("importJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.people)) {
+            alert("Geçersiz yedek dosyası formatı.");
+            return;
+          }
+          const normalized = normalizeRoomData(parsed);
+          const ok = confirm(
+            `"${currentRoom}" odasındaki mevcut verilerin üzerine şu yedek yüklensin mi?
+` +
+            `• Kişi: ${normalized.people.length}
+` +
+            `• Mülk: ${normalized.properties.length}
+` +
+            `• Gelir/Gider Kaydı: ${normalized.entries.length}
+` +
+            `• Mahsup Ödemesi: ${normalized.settlements.length}`
+          );
+          if (!ok) return;
+          state = normalized;
+          if (!state.people.includes(currentUser)) {
+            currentUser = state.people[0] || "";
+          }
+          resetEntryForm();
+          resetPropertyForm();
+          persistState();
+          renderAll();
+          alert("Yedek başarıyla geri yüklendi.");
+        } catch (err) {
+          alert("JSON dosyası okunamadı: " + err.message);
+        } finally {
+          $("importJsonInput").value = "";
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    $("toggleManualPaymentBtn").addEventListener("click", () => {
+      $("manualPaymentForm").classList.toggle("hidden");
+    });
+
+    $("manualPaymentForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const from = $("payFromSelect").value;
+      const to = $("payToSelect").value;
+      const amount = Number($("payAmountInput").value);
+      const note = $("payNoteInput").value;
+      if (from === to) {
+        alert("Gönderen ve alan kişi aynı olamaz.");
+        return;
+      }
+      if (!amount || amount <= 0) return;
+      recordSettlement(from, to, amount, note);
+      $("payAmountInput").value = "";
+      $("payNoteInput").value = "";
+      $("manualPaymentForm").classList.add("hidden");
     });
 
     $("entryProperty").addEventListener("change", updatePropertySplitPreview);
     $("entryAmount").addEventListener("input", updatePropertySplitPreview);
     $("entryType").addEventListener("change", updatePropertySplitPreview);
     $("filterPropertySelect").addEventListener("change", renderAll);
+    $("filterMonthSelect").addEventListener("change", renderAll);
 
     $("toggleAllSplitBtn").addEventListener("click", () => {
       const cbs = [...document.querySelectorAll(".split-person-cb")];
       const allChecked = cbs.every((c) => c.checked);
       cbs.forEach((c) => { c.checked = !allChecked; });
     });
+
+    $("cancelEditEntryBtn").addEventListener("click", resetEntryForm);
+    $("cancelEditPropBtn").addEventListener("click", resetPropertyForm);
 
     $("entryForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -782,8 +1357,10 @@
       if (!amount || amount <= 0 || !desc) return;
 
       const splitWith = [...document.querySelectorAll(".split-person-cb:checked")].map((c) => c.value);
-      state.entries.push({
-        id: "ent_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      const editingId = $("editingEntryId").value;
+
+      const payload = {
+        id: editingId || ("ent_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
         type: $("entryType").value,
         propertyId: $("entryProperty").value || null,
         actor: $("entryActor").value,
@@ -791,11 +1368,17 @@
         desc,
         date: $("entryDate").value || new Date().toISOString().slice(0, 10),
         splitWith
-      });
+      };
 
-      $("entryAmount").value = "";
-      $("entryDesc").value = "";
+      if (editingId) {
+        const idx = state.entries.findIndex((item) => item.id === editingId);
+        if (idx !== -1) state.entries[idx] = payload;
+      } else {
+        state.entries.push(payload);
+      }
+
       persistState();
+      resetEntryForm();
       renderAll();
     });
 
@@ -847,20 +1430,24 @@
         return;
       }
 
-      state.properties.push({
-        id: "prop_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      const editingId = $("editingPropId").value;
+      const payload = {
+        id: editingId || ("prop_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
         name,
         purchasePrice: Number($("propPurchasePrice").value || 0),
         shares,
         incomeOnlyPeople
-      });
+      };
 
-      $("propName").value = "";
-      $("propPurchasePrice").value = "";
-      document.querySelectorAll(".prop-share-input").forEach((inp) => { inp.value = "0"; });
-      document.querySelectorAll(".prop-income-only-cb").forEach((cb) => { cb.checked = false; });
-      updateShareTotal();
+      if (editingId) {
+        const idx = state.properties.findIndex((item) => item.id === editingId);
+        if (idx !== -1) state.properties[idx] = payload;
+      } else {
+        state.properties.push(payload);
+      }
+
       persistState();
+      resetPropertyForm();
       renderAll();
     });
 
@@ -875,31 +1462,71 @@
     });
 
     document.addEventListener("click", (e) => {
+      const editEntryId = e.target.dataset.editEntry;
+      if (editEntryId) {
+        startEditEntry(editEntryId);
+        return;
+      }
+
+      const editPropId = e.target.dataset.editProp;
+      if (editPropId) {
+        startEditProperty(editPropId);
+        return;
+      }
+
+      const settleFrom = e.target.dataset.settleFrom;
+      if (settleFrom) {
+        const settleTo = e.target.dataset.settleTo;
+        const settleAmt = Number(e.target.dataset.settleAmount || 0);
+        if (confirm(`${settleFrom} → ${settleTo} (${fmtMoney(settleAmt)}) ödemesi yapıldı olarak işaretlensin mi?`)) {
+          recordSettlement(settleFrom, settleTo, settleAmt);
+        }
+        return;
+      }
+
+      const delSettlement = e.target.dataset.deleteSettlement;
+      if (delSettlement) {
+        if (confirm("Bu mahsup ödemesi kaydı geri alınsın mı?")) {
+          state.settlements = state.settlements.filter((item) => item.id !== delSettlement);
+          persistState();
+          renderAll();
+        }
+        return;
+      }
+
       const delEntry = e.target.dataset.deleteEntry;
       if (delEntry) {
-        state.entries = state.entries.filter((item) => item.id !== delEntry);
-        persistState();
-        renderAll();
+        if (confirm("Bu gelir/gider kaydı silinsin mi?")) {
+          if ($("editingEntryId").value === delEntry) resetEntryForm();
+          state.entries = state.entries.filter((item) => item.id !== delEntry);
+          persistState();
+          renderAll();
+        }
         return;
       }
 
       const delProp = e.target.dataset.deleteProp;
       if (delProp) {
-        state.properties = state.properties.filter((item) => item.id !== delProp);
-        state.entries.forEach((item) => {
-          if (item.propertyId === delProp) item.propertyId = null;
-        });
-        persistState();
-        renderAll();
+        if (confirm("Bu mülk silinsin mi? Bağlı kayıtlar Genel Ortak kategorisine taşınır.")) {
+          if ($("editingPropId").value === delProp) resetPropertyForm();
+          state.properties = state.properties.filter((item) => item.id !== delProp);
+          state.entries.forEach((item) => {
+            if (item.propertyId === delProp) item.propertyId = null;
+          });
+          persistState();
+          renderAll();
+        }
         return;
       }
 
       const delPerson = e.target.dataset.deletePerson;
       if (delPerson && state.people.length > 1) {
-        state.people = state.people.filter((p) => p !== delPerson);
-        if (currentUser === delPerson) currentUser = state.people[0];
-        persistState();
-        renderAll();
+        if (confirm(`"${delPerson}" kişisi odadan kaldırılsın mı?`)) {
+          state.people = state.people.filter((p) => p !== delPerson);
+          if (currentUser === delPerson) currentUser = state.people[0];
+          persistState();
+          renderAll();
+        }
       }
     });
 
