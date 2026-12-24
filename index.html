@@ -350,7 +350,10 @@
   <script>
     const isLegacyProperty = (prop) => Boolean(prop && prop.shares && !prop.isNewEvIsolated && !prop.loans && !prop.contributions);
     const isYeniEvIsolated = (prop) => Boolean(prop && prop.isNewEvIsolated === true && !isLegacyProperty(prop));
-    const ensureNewEvFields = (p) => { if (!p.rentalRules) p.rentalRules = { mode: "DIRECT_TO_LOAN_NO_SPLIT" }; ["rentalIncomes", "rentalDistributions", "loans", "contributions", "cardExpenses"].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); };
+    const ensureNewEvFields = (p) => {
+      if (!p.rentalRules) p.rentalRules = { mode: "DIRECT_TO_LOAN_NO_SPLIT" };
+      ["rentalIncomes", "rentalDistributions", "loans", "contributions", "cardExpenses"].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; });
+    };
 
     function openAddPropertyModal() {
       const name = prompt("Yeni mülk adı (ör. Yeni Ev):"); if (!name || !name.trim()) return;
@@ -425,13 +428,19 @@
     function promptAddLoan(propId) {
       const p = appState.properties.find(x => x.id === propId); if (!p || !isYeniEvIsolated(p)) return; ensureNewEvFields(p);
       const title = prompt("Kredi adı:", "Konut Kredisi"); if (!title) return;
-      const borrower = prompt("Krediyi çeken:", "Fatma") || "Fatma";
-      const principal = parseFloat(prompt("Miktar (₺):", "2000000")) || 0, paymentDay = parseInt(prompt("Ödeme günü:", "15"), 10) || 15, months = parseInt(prompt("Kaç ay:", "60"), 10) || 60;
-      const interestRate = parseFloat(prompt("Faiz (%):", "2.88")) || 0, firstInstallment = parseFloat(prompt("İlk taksit tutarı (₺, farklıysa yazın):", "0")) || 0;
-      const totalRepayment = parseFloat(prompt("Toplam ödeme (₺):", String(principal))) || principal, paidSoFar = parseFloat(prompt("Şimdiye kadar ödenen (₺):", "0")) || 0;
-      const payerMapStr = prompt("Kim yüzde kaç ödüyor?", `${borrower}:100`), payers = {};
-      if (payerMapStr) payerMapStr.split(",").forEach(part => { const [k, v] = part.split(":").map(s => s && s.trim()); if (k && !isIncomeOnlyMember(k) && !isNaN(parseFloat(v))) payers[k] = parseFloat(v); });
-      p.loans.push({ id: "loan_" + Date.now(), title: title.trim(), borrower: borrower.trim(), principal, paymentDay, months, interestRate, firstInstallment, totalRepayment, paidSoFar, payers: Object.keys(payers).length ? payers : { [borrower.trim()]: 100 } });
+      const borrower = (prompt("Krediyi çeken:", "Fatma") || "Fatma").trim();
+      const principal = parseFloat(prompt("Miktar (₺):", "2000000")) || 0;
+      const paymentDay = parseInt(prompt("Ödeme günü:", "15"), 10) || 15;
+      const months = parseInt(prompt("Kaç ay:", "60"), 10) || 60;
+      const interestRate = parseFloat(prompt("Faiz (%):", "2.88")) || 0;
+      const firstInstallment = parseFloat(prompt("İlk taksit tutarı (₺, farklıysa yazın):", "0")) || 0;
+      const totalRepayment = parseFloat(prompt("Toplam ödeme (₺):", String(principal))) || principal;
+      const paidSoFar = parseFloat(prompt("Şimdiye kadar ödenen (₺):", "0")) || 0;
+      p.loans.push({
+        id: "loan_" + Date.now(), title: title.trim(), borrower, principal, paymentDay, months,
+        interestRate, firstInstallment, totalRepayment, paidSoFar,
+        payers: isIncomeOnlyMember(borrower) ? {} : { [borrower]: 100 }
+      });
       saveStateToCloud();
     }
 
