@@ -435,7 +435,7 @@
 
     function handleAddExpense(e) {
       e.preventDefault();
-      Select").value;
+      const payer = document.getElementById("payerSelect").value;
       const amount = parseFloat(document.getElementById("amountInput").value);
       const desc = document.getElementById("descInput").value.trim();
       const installments = parseInt(document.getElementById("installmentSelect").value, 10) || 1;
