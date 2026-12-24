@@ -3,1824 +3,1184 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ortak Hesap, Mülk Hisseleri & Mahsuplaşma</title>
+  <title>Ortak Hesap, Mülk & Mahsuplaşma</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { font-family: Inter, system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
-    .tab-btn.active { background: #0f172a; color: #ffffff; }
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
 </head>
-<body class="min-h-screen">
-  <div class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-    <!-- Üst Başlık ve Oda / Bağlantı Durumu -->
-    <header class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <div class="space-y-1">
-        <div class="flex items-center gap-3 flex-wrap">
-          <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-900 text-white font-bold">₺</span>
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Ortak Hesap, Mülk Hisseleri &amp; Mahsuplaşma</h1>
-        </div>
-        <div class="flex items-center gap-2 text-sm text-slate-600 flex-wrap">
-          <span id="syncDot" class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-          <span id="syncText">Bulut bağlantısı kuruluyor...</span>
-          <span>•</span>
-          <span>Oda: <strong id="roomLabel" class="text-slate-900">ekip-ortak</strong></span>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Üst Bilgi Çubuğu -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">₺</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Ortak Hesap & Mahsuplaşma</h1>
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span id="syncDot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="syncText">Bulut bağlantısı kuruluyor...</span>
+            <span>•</span>
+            <button onclick="changeRoom()" class="text-indigo-600 hover:underline font-medium" title="Oda kodunu değiştir">
+              Oda: <span id="roomBadge">ekip-ortak</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <label class="text-xs font-medium text-slate-500">Ben:</label>
-        <select id="currentUserSelect" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white font-semibold text-slate-900"></select>
-        <input id="roomInput" type="text" placeholder="Oda kodu" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-28 bg-white" />
-        <button id="switchRoomBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">Odaya Geç</button>
-        <button id="copyLinkBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">Linki Kopyala</button>
-        <button id="undoSnapshotBtn" type="button" class="hidden px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-medium hover:bg-amber-100">Son İşlemi Geri Al</button>
-        <button id="exportJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">Yedek İndir</button>
-        <button id="importJsonBtn" type="button" class="px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-900 text-sm font-medium hover:bg-indigo-100">Yedek Yükle</button>
-        <button id="cloudBackupsBtn" type="button" class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900 text-sm font-medium hover:bg-emerald-100">Bulut Yedekleri</button>
-        <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+        <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200">
+          <span class="text-xs text-slate-500 font-medium">Ben:</span>
+          <select id="activeUserSelect" onchange="setActiveUser(this.value)" class="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"></select>
+        </div>
+
+        <select id="periodFilter" onchange="renderAll()" class="bg-white border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="ALL">Tüm Zamanlar (Açık Bakiyeler)</option>
+        </select>
+
+        <button onclick="copyShareLink()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
+          Linki Kopyala
+        </button>
+
+        <button onclick="openModal('membersModal')" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
+          Kişiler (<span id="memberCount">8</span>)
+        </button>
+
+        <button onclick="exportJSON()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
+          Yedek İndir
+        </button>
       </div>
-    </header>
+    </div>
+  </header>
+
+  <!-- Bildirim Alanı -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
 
     <!-- Özet Kartları -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Gider</div>
-        <div id="kpiExpense" class="text-2xl font-bold text-rose-600 mt-1">0,00 ₺</div>
-        <div id="kpiExpenseSub" class="text-xs text-slate-500 mt-1">Mülk &amp; ortak harcamalar</div>
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Toplam Harcama</div>
+        <div id="statTotalSpent" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0,00 ₺</div>
+        <div id="statPeriodLabel" class="text-xs text-slate-400 mt-1">Seçili dönem toplamı</div>
       </div>
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Toplam Gelir</div>
-        <div id="kpiIncome" class="text-2xl font-bold text-emerald-600 mt-1">0,00 ₺</div>
-        <div id="kpiIncomeSub" class="text-xs text-slate-500 mt-1">Mülk kira / gelir dağıtımları</div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Açık (Ödenmemiş) Borç</div>
+        <div id="statOpenDebt" class="text-2xl font-bold text-rose-600 mt-1 tabular-nums">0,00 ₺</div>
+        <div class="text-xs text-slate-400 mt-1">Henüz kapatılmamış taksit/paylar</div>
       </div>
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kalan Net Transfer</div>
-        <div id="kpiTransferVolume" class="text-2xl font-bold text-slate-900 mt-1">0,00 ₺</div>
-        <div class="text-xs text-slate-500 mt-1">Karşılıklı mahsup sonrası kalan</div>
-      </div>
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-        <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kayıtlı Mülk / Kişi</div>
-        <div id="kpiCounts" class="text-2xl font-bold text-indigo-600 mt-1">0 / 0</div>
-        <div class="text-xs text-slate-500 mt-1">Aktif portföy ve ortaklar</div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Mahsuplaşma Sonrası Net</div>
+        <div id="statNetTransfer" class="text-2xl font-bold text-indigo-600 mt-1 tabular-nums">0,00 ₺</div>
+        <div class="text-xs text-slate-400 mt-1">Karşılıklı alacaklar düşüldükten sonra</div>
       </div>
     </section>
 
-    <!-- Sekme Menüsü -->
-    <nav class="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-2xl p-2 shadow-sm">
-      <button type="button" data-tab="myview" class="tab-btn active px-4 py-2 rounded-xl text-sm font-medium">Benim Hesabım &amp; Akışım</button>
-      <button type="button" data-tab="overview" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Yeni Kayıt &amp; Genel Mahsup</button>
-      <button type="button" data-tab="properties" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Mülkler &amp; Hisseler</button>
-      <button type="button" data-tab="people" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">Kişiler</button>
-    </nav>
+    <!-- Orta Grid: Yeni Ödeme Formu / Mahsuplaşma -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <section class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center justify-between">
+          <span>Yeni Ödeme Gir</span>
+          <span class="text-xs font-normal text-slate-400">Otomatik bölüşüm & mahsup</span>
+        </h2>
 
-    <!-- SEKME 1: GENEL & MAHSUPLAŞMA -->
-    <main id="tab-overview" class="hidden space-y-6">
-      <!-- Seçili Kişi Hızlı Özet Bandı -->
-      <section id="personalBanner" class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div class="space-y-1">
-          <div class="text-xs uppercase tracking-wider text-slate-400">Seçili Kişi Görünümü: <strong id="bannerUserName" class="text-white">Rıdvan</strong></div>
-          <div id="bannerSummaryText" class="text-sm sm:text-base font-medium text-slate-100">Net bakiye hesaplanıyor...</div>
-        </div>
-        <div id="bannerActionList" class="flex flex-wrap gap-2 text-xs"></div>
-      </section>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Yeni / Düzenlenen Kayıt Formu -->
-        <section class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h2 id="entryFormTitle" class="text-lg font-bold">Yeni Gelir / Gider Kaydı</h2>
-            <button type="button" id="cancelEditEntryBtn" class="hidden text-xs px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200">Düzenlemeyi İptal Et</button>
-          </div>
-
-          <form id="entryForm" class="space-y-3.5">
-            <input id="editingEntryId" type="hidden" value="" />
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">İşlem Türü</label>
-                <select id="entryType" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
-                  <option value="expense">Gider / Harcama</option>
-                  <option value="income">Gelir (Kira / Pay)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Mülk Bağlantısı</label>
-                <select id="entryProperty" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Parayı Ödeyen / Tahsil Eden</label>
-                <select id="entryActor" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Tutar (₺)</label>
-                <input id="entryAmount" type="number" step="0.01" min="0.01" required placeholder="Örn: 12000" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Açıklama</label>
-                <input id="entryDesc" type="text" required placeholder="Örn: Kasım kirası, Aidat, Tapu..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-600 mb-1">Tarih</label>
-                <input id="entryDate" type="date" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-              </div>
-            </div>
-
-            <div id="manualSplitBox" class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-700">Ortak Bölüşüm (Mülk seçilmediyse)</span>
-                <button type="button" id="toggleAllSplitBtn" class="text-xs text-indigo-600 font-medium hover:underline">Tümünü Seç/Kaldır</button>
-              </div>
-              <div id="splitCheckboxes" class="grid grid-cols-2 gap-2 text-sm"></div>
-            </div>
-
-            <div id="propertySplitPreview" class="hidden border border-indigo-200 bg-indigo-50/60 rounded-xl p-3 text-xs text-indigo-950 space-y-1"></div>
-
-            <button id="entrySubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">Kaydı Ekle ve Dağıt</button>
-          </form>
-        </section>
-
-        <!-- Net Bakiye & Karşılıklı Netleştirilmiş Mahsuplaşma -->
-        <section class="lg:col-span-7 space-y-6">
-          <details class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm group">
-            <summary class="flex items-center justify-between flex-wrap gap-2 cursor-pointer list-none">
-              <div>
-                <h2 class="text-base font-bold">Tüm Ortakların Net Bakiyeleri (Genel Oda)</h2>
-                <p class="text-xs text-slate-500">Diğer tüm kişilerin bakiyelerini görmek için tıklayıp açabilirsin</p>
-              </div>
-              <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium group-open:hidden">Göster</span>
-              <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 font-medium hidden group-open:inline">Gizle</span>
-            </summary>
-            <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
-              <p class="text-xs text-slate-500">Pozitif (+): alacaklı • Negatif (-): borçlu • Yapılan ödemeler düşülmüş net bakiyeler.</p>
-              <div id="balancesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-            </div>
-          </details>
-
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <h2 class="text-lg font-bold">Minimum Transferle Mahsuplaşma</h2>
-                <p class="text-xs text-slate-500">Karşılıklı borçlar birbirinden düşülerek en az sayıda para gönderimi hesaplanır</p>
-              </div>
-              <button type="button" id="copySummaryBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-medium hover:bg-slate-50">Özeti Kopyala</button>
-            </div>
-            <div id="transfersList" class="space-y-2.5"></div>
-          </div>
-
-          <!-- Yapılan Mahsup Ödemeleri Geçmişi -->
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <h2 class="text-base font-bold">Kaydedilen Mahsup Ödemeleri</h2>
-                <p class="text-xs text-slate-500">Onaylanan veya kısmi ödemeler bakiyeden düşülür; sonraki yeni gelir/giderler ayrı hesaplanır</p>
-              </div>
-              <button type="button" id="toggleManualPaymentBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 font-medium hover:bg-slate-50">+ Kısmi / Manuel Ödeme Gir</button>
-            </div>
-
-            <form id="manualPaymentForm" class="hidden space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select id="payFromSelect" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"></select>
-                <select id="payToSelect" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white"></select>
-                <input id="payAmountInput" type="number" step="0.01" min="0.01" required placeholder="Tutar (₺)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
-              </div>
-              <div class="flex flex-col sm:flex-row gap-2">
-                <input id="payNoteInput" type="text" placeholder="Not (opsiyonel, örn: FAST ile kısmi ödeme)" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white" />
-                <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Ödemeyi Kaydet</button>
-              </div>
-            </form>
-
-            <div id="settlementsHistoryList" class="space-y-2"></div>
-          </div>
-        </section>
-      </div>
-
-      <!-- Seçili Mülke Özel Mahsuplaşma Alanı -->
-      <section id="propertySettlementCard" class="hidden bg-indigo-50/50 border border-indigo-200 rounded-2xl p-5 shadow-sm space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h2 id="propSettlementTitle" class="text-lg font-bold text-slate-900">Mülk Özel Mahsuplaşması</h2>
-            <p id="propSettlementSubtitle" class="text-xs text-slate-600">Yalnızca bu mülkte hissesi bulunan ortakların gelir/gider dağılımı ve minimum transfer listesi</p>
-          </div>
-          <div id="propSettlementTotals" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-6 bg-white border border-indigo-100 rounded-xl p-4 space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Hissedar Net Bakiyeleri</div>
-            <div id="propBalancesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-          </div>
-
-          <div class="lg:col-span-6 bg-white border border-indigo-100 rounded-xl p-4 space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Mülk İçi Minimum Transferler</div>
-            <div id="propTransfersList" class="space-y-2"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Kayıt Geçmişi (Mülk + Dönem / Ay Filtreli) -->
-      <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-          <div>
-            <h2 class="text-lg font-bold">Gelir &amp; Gider Kayıtları</h2>
-            <p id="filteredPeriodSummary" class="text-xs text-slate-500">Tüm dönemler gösteriliyor</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select id="filterMonthSelect" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"></select>
-            <select id="filterPropertySelect" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white"></select>
-            <button type="button" id="copyPeriodSummaryBtn" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 text-indigo-900 text-xs font-semibold hover:bg-indigo-100">Dönem Özetini Kopyala</button>
-          </div>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                <th class="py-2.5 px-2">Tarih</th>
-                <th class="py-2.5 px-2">Tür</th>
-                <th class="py-2.5 px-2">Mülk</th>
-                <th class="py-2.5 px-2">Açıklama</th>
-                <th class="py-2.5 px-2">Kişi</th>
-                <th class="py-2.5 px-2 text-right">Tutar</th>
-                <th class="py-2.5 px-2 text-right">İşlem</th>
-              </tr>
-            </thead>
-            <tbody id="entriesTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-
-    <!-- SEKME 2: KİŞİSEL DURUM & AKIŞIM -->
-    <section id="tab-myview" class="space-y-6">
-      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-bold"><span id="myViewTitleName">Rıdvan</span> — Kişisel Borç, Alacak &amp; İşlem Akışı</h2>
-            <p class="text-xs text-slate-500">Üst sağdaki "Ben" kutusundan kendi adını seçerek sadece kendi net durumunu ve ödemelerini takip edebilirsin</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div id="myViewKpis" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
-            <button type="button" id="quickAddEntryBtn" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">+ Gelir / Gider Gir</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-5 border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-2.5">
-            <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Yapılması Gereken / Beklenen Transferler</div>
-            <div id="myViewTransfers" class="space-y-2"></div>
-          </div>
-
-          <div class="lg:col-span-7 border border-slate-200 rounded-xl p-4 space-y-2.5">
-            <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Kişisel İşlem ve Ödeme Akışı</div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-sm text-left border-collapse">
-                <thead>
-                  <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <th class="py-2 px-2">Tarih</th>
-                    <th class="py-2 px-2">İşlem / Açıklama</th>
-                    <th class="py-2 px-2">Mülk</th>
-                    <th class="py-2 px-2 text-right">Net Etki</th>
-                  </tr>
-                </thead>
-                <tbody id="myViewTimelineBody" class="divide-y divide-slate-100"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SEKME 3: MÜLKLER & HİSSELER -->
-    <section id="tab-properties" class="hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h2 id="propFormTitle" class="text-lg font-bold">Yeni Mülk &amp; Hisse Oranı Ekle</h2>
-            <button type="button" id="cancelEditPropBtn" class="hidden text-xs px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200">İptal</button>
-          </div>
-          <form id="propertyForm" class="space-y-3">
-            <input id="editingPropId" type="hidden" value="" />
+        <form id="expenseForm" onsubmit="handleAddExpense(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Mülk Adı</label>
-              <input id="propName" type="text" required placeholder="Örn: Alanya Oba Daire" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ödemeyi Yapan</label>
+              <select id="payerSelect" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Alış Bedeli (₺ - Opsiyonel)</label>
-              <input id="propPurchasePrice" type="number" step="0.01" min="0" placeholder="Örn: 3500000" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Toplam Tutar (₺)</label>
+              <input type="number" id="amountInput" step="0.01" min="0.01" required placeholder="Örn: 3000"
+                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-700">Hisse Payları (%)</span>
-                <button type="button" id="equalSharesBtn" class="text-xs text-indigo-600 font-medium hover:underline">Eşit Dağıt (%100)</button>
-              </div>
-              <p class="text-[11px] text-slate-500">"Sadece Gelir" seçilirse kişi gelire hissesi oranında katılır, gidere ortak edilmez.</p>
-              <div id="propSharesInputs" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
-              <div class="text-xs flex justify-between pt-1 border-t border-slate-100">
-                <span class="text-slate-500">Toplam Hisse:</span>
-                <strong id="propShareTotal" class="text-slate-900">0%</strong>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Açıklama</label>
+            <input type="text" id="descInput" required placeholder="Örn: Market, Kira, Fatura, Yemek..."
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ödeme Şekli</label>
+              <select id="installmentSelect" onchange="updateSplitPreview()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="1">Tek Seferde (Peşin)</option>
+                <option value="2">2 Taksit (Aylık)</option>
+                <option value="3">3 Taksit (Aylık)</option>
+                <option value="4">4 Taksit (Aylık)</option>
+                <option value="5">5 Taksit (Aylık)</option>
+                <option value="6">6 Taksit (Aylık)</option>
+                <option value="9">9 Taksit (Aylık)</option>
+                 Taksit (Aylık)</option>
+                <option value="12">12 Taksit (Aylık)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">İlk Taksit / Ödeme Ayı</label>
+              <input type="month" id="startMonthInput" required
+                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-semibold text-slate-700">Bölüşülecek Kişiler</label>
+              <div class="space-x-2 text-xs">
+                <button type="button" onclick="selectAllParticipants(true)" class="text-indigo-600 hover:underline font-medium">Tümünü Seç</button>
+                <span class="text-slate-300">|</span>
+                <button type="button" onclick="selectAllParticipants(false)" class="text-slate-500 hover:underline">Temizle</button>
               </div>
             </div>
-            <button id="propSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Mülkü Kaydet</button>
-          </form>
-        </div>
+            <div id="participantsBox" class="grid grid-cols-2 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 max-h-48 overflow-y-auto"></div>
+            <p id="splitPreview" class="text-xs text-slate-500 mt-1.5">Kişi başı pay burada hesaplanacak.</p>
+          </div>
 
-        <div class="lg:col-span-7 space-y-4">
-          <div id="propertiesList" class="space-y-4"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SEKME 4: KİŞİLER -->
-    <section id="tab-people" class="hidden">
-      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm max-w-2xl space-y-4">
-        <h2 class="text-lg font-bold">Ortak Kişiler</h2>
-        <form id="personForm" class="flex gap-2">
-          <input id="personNameInput" type="text" required placeholder="Yeni kişi adı" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm" />
-          <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800">Ekle</button>
+          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition text-sm">
+            Ödemeyi Kaydet ve Borçları Güncelle
+          </button>
         </form>
-        <ul id="peopleList" class="divide-y divide-slate-100 text-sm"></ul>
-      </div>
-    </section>
-  </div>
+      </section>
 
-  <!-- Bulut Otomatik Yedekler Modal -->
-  <div id="cloudBackupsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div>
-          <h3 class="text-base font-bold text-slate-900">Günlük Otomatik Bulut Yedekleri</h3>
-          <p class="text-xs text-slate-500">Her gün ilk işlemde otomatik alınır ve son 14 gün saklanır (<span id="backupRoomLabel"></span>)</p>
+      <section class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Güncel Net Borç & Mahsuplaşma</h2>
+            <p class="text-xs text-slate-500">Yalnızca ödenmemiş kalemler üzerinden karşılıklı alacaklar düşülür.</p>
+          </div>
+          <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <button id="tabPairwise" onclick="setSettlementMode('PAIRWISE')" class="px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition">
+              İkili Mahsuplaşma
+            </button>
+            <button id="tabSimplified" onclick="setSettlementMode('SIMPLIFIED')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">
+              En Az Transfer
+            </button>
+          </div>
         </div>
-        <button type="button" id="closeCloudBackupsModalBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Kapat</button>
+
+        <div id="personNetBadges" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        <div id="settlementList" class="space-y-2.5 pt-1"></div>
+      </section>
+    </div>
+
+    <!-- Mülkler, Krediler & Kira Geliri Bölümü -->
+    <section id="propertiesSection" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Mülkler, Krediler & Kira Geliri</h2>
+          <p class="text-xs text-slate-500">
+            İlk dönemde ödemelerden dinamik pay oranı hesaplanır; kira doğrudan krediye düşer. Pay oranları sabitlendiğinde geçmişteki ve gelecekteki tüm kiralar zorunlu olarak pay oranlarına göre gelir kısmında dağıtılır.
+          </p>
+        </div>
+        <button type="button" onclick="openAddPropertyModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition">
+          + Yeni Mülk Ekle
+        </button>
       </div>
-      <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
-        <span id="autoBackupStatusText" class="text-slate-600">Yedekler kontrol ediliyor...</span>
-        <button type="button" id="manualCloudSnapshotBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800">Şimdi Yedek Al</button>
+      <div id="propertiesList" class="space-y-4"></div>
+    </section>
+
+    <!-- Alt Grid: Harcamalar & İşlem Geçmişi -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <section class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Harcamalar & Taksit Takibi</h2>
+            <p class="text-xs text-slate-500">Ödenen payları işaretleyin; mahsuplaşma anında yeniden hesaplanır.</p>
+          </div>
+          <select id="personFilter" onchange="renderAll()" class="bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded-lg px-2.5 py-1.5 font-medium">
+            <option value="ALL">Tüm Kişiler</option>
+          </select>
+        </div>
+        <div id="expensesList" class="space-y-3"></div>
+      </section>
+
+      <section class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">İşlem Geçmişi (Sıralı Kayıt)</h2>
+            <p class="text-xs text-slate-500">Kim ne zaman ne ekledi veya ödedi</p>
+          </div>
+          <span id="logCountBadge" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0 kayıt</span>
+        </div>
+        <div id="auditLogList" class="space-y-2.5 max-h-[540px] overflow-y-auto pr-1"></div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- Kişi Yönetimi Modalı -->
+  <div id="membersModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="font-bold text-slate-900">Kişi Listesi</h3>
+        <button onclick="closeModal('membersModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
       </div>
-      <div id="cloudBackupsList" class="space-y-2 max-h-72 overflow-y-auto pr-1 text-sm"></div>
+      <form onsubmit="handleAddMember(event)" class="flex gap-2">
+        <input type="text" id="newMemberInput" placeholder="Yeni kişi adı..." required
+          class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-xl">Ekle</button>
+      </form>
+      <div id="membersModalList" class="space-y-2 max-h-64 overflow-y-auto"></div>
     </div>
   </div>
 
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
   <script>
     const FIREBASE_DB_URL = "https://hesap-paylasimi-default-rtdb.firebaseio.com";
-    const DEFAULT_PEOPLE = ["Rıdvan", "Murat", "Fatma", "Hatice", "Ali Doğan", "Mazlum", "Selahattin", "Mülkiye", "Anne"];
+    const DEFAULT_MEMBERS = [
+      "Rıdvan", "Murat", "Fatma", "Hatice",
+      "Ali Doğan", "Mazlum", "Selahattin", "Mülkiye"
+    ];
 
-    if (!firebase.apps.length) {
-      firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
-    }
-    const db = firebase.database();
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentRoom = (urlParams.get("oda") || "ekip-ortak").replace(/[^a-zA-Z0-9-_]/g, "");
+    document.getElementById("roomBadge").textContent = currentRoom;
 
-    const params = new URLSearchParams(window.location.search);
-    let currentRoom = (params.get("room") || localStorage.getItem("hesap_room") || "ekip-ortak").trim() || "ekip-ortak";
-    let currentUser = localStorage.getItem("hesap_user") || DEFAULT_PEOPLE[0];
+    let activeUser = localStorage.getItem("ortak_aktif_kullanici") || DEFAULT_MEMBERS[0];
+    let settlementMode = "PAIRWISE";
+    let db = null;
     let roomRef = null;
 
-    let state = {
-      people: [...DEFAULT_PEOPLE],
+    let appState = {
+      members: [...DEFAULT_MEMBERS],
+      expenses: [],
       properties: [],
-      entries: [],
-      settlements: []
+      logs: []
     };
 
-    const $ = (id) => document.getElementById(id);
-    const fmtMoney = (n) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n || 0)) + " ₺";
-    const round2 = (n) => Number(Number(n || 0).toFixed(2));
+    const now = new Date();
+    const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    document.getElementById("startMonthInput").value = currentYM;
 
-    function setSyncStatus(connected, label) {
-      $("syncDot").className = "inline-block w-2.5 h-2.5 rounded-full " + (connected ? "bg-emerald-500" : "bg-amber-400");
-      $("syncText").textContent = label;
-    }
-
-    function normalizeRoomData(raw) {
-      const data = raw || {};
-      const people = Array.isArray(data.people) && data.people.length ? data.people : [...DEFAULT_PEOPLE];
-      const properties = Array.isArray(data.properties) ? data.properties : [];
-      const entries = Array.isArray(data.entries) ? data.entries : [];
-      const settlements = Array.isArray(data.settlements) ? data.settlements : [];
-      return { people, properties, entries, settlements };
-    }
-
-    const undoStack = [];
-
-    function pushUndoSnapshot() {
-      try {
-        undoStack.push(JSON.stringify(state));
-        if (undoStack.length > 15) undoStack.shift();
-        updateUndoBtn();
-      } catch (_) {}
-    }
-
-    function updateUndoBtn() {
-      const btn = $("undoSnapshotBtn");
-      if (!btn) return;
-      btn.classList.toggle("hidden", undoStack.length === 0);
-    }
-
-    function getTodayKey() {
-      return new Date().toISOString().slice(0, 10);
-    }
-
-    function runDailyCloudBackup(force = false) {
-      if (!currentRoom) return;
-      const today = getTodayKey();
-      const localFlagKey = `hesap_daily_backup_${currentRoom}_${today}`;
-      if (!force && localStorage.getItem(localFlagKey) === "1") return;
-
-      const backupRef = db.ref(`yedekler/${currentRoom}/${today}`);
-      const checkPromise = force ? Promise.resolve(null) : backupRef.once("value");
-
-      checkPromise.then((snap) => {
-        if (!force && snap && snap.exists()) {
-          localStorage.setItem(localFlagKey, "1");
-          return;
-        }
-        const snapshotPayload = {
-          createdAt: new Date().toISOString(),
-          createdBy: currentUser || "Sistem",
-          counts: {
-            people: state.people.length,
-            properties: state.properties.length,
-            entries: state.entries.length,
-            settlements: state.settlements.length
-          },
-          data: state
-        };
-        return backupRef.set(snapshotPayload).then(() => {
-          localStorage.setItem(localFlagKey, "1");
-          pruneOldCloudBackups();
-          if (force) loadCloudBackupsList();
-        });
-      }).catch((err) => {
-        console.warn("Günlük otomatik yedekleme uyarısı:", err);
-      });
-    }
-
-    function pruneOldCloudBackups() {
-      if (!currentRoom) return;
-      db.ref(`yedekler/${currentRoom}`).once("value").then((snap) => {
-        const val = snap.val();
-        if (!val || typeof val !== "object") return;
-        const keys = Object.keys(val).sort();
-        if (keys.length <= 14) return;
-        const toDelete = keys.slice(0, keys.length - 14);
-        toDelete.forEach((oldKey) => {
-          db.ref(`yedekler/${currentRoom}/${oldKey}`).remove().catch(() => {});
-        });
-      }).catch(() => {});
-    }
-
-    function loadCloudBackupsList() {
-      const listEl = $("cloudBackupsList");
-      const statusEl = $("autoBackupStatusText");
-      $("backupRoomLabel").textContent = currentRoom;
-      listEl.innerHTML = `<div class="text-xs text-slate-500 py-4 text-center">Bulut yedekleri yükleniyor...</div>`;
-
-      db.ref(`yedekler/${currentRoom}`).once("value").then((snap) => {
-        const val = snap.val();
-        if (!val || typeof val !== "object") {
-          statusEl.textContent = "Henüz günlük bulut yedeği yok.";
-          listEl.innerHTML = `<div class="text-xs text-slate-500 py-4 text-center">Bu oda için kayıtlı bulut yedeği bulunamadı.</div>`;
-          return;
-        }
-        const dates = Object.keys(val).sort().reverse();
-        statusEl.textContent = `Toplam ${dates.length} günlük yedek saklanıyor (maks. 14 gün).`;
-        listEl.innerHTML = dates.map((d) => {
-          const item = val[d] || {};
-          const counts = item.counts || {};
-          const timeStr = item.createdAt ? new Date(item.createdAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
-          return `
-            <div class="flex items-center justify-between gap-2 border border-slate-200 rounded-xl px-3 py-2.5 bg-slate-50/70">
-              <div>
-                <div class="font-semibold text-slate-900 text-xs">${d} ${timeStr ? `<span class="text-slate-400 font-normal">(${timeStr})</span>` : ""}</div>
-                <div class="text-[11px] text-slate-500">
-                  ${counts.entries ?? 0} kayıt • ${counts.properties ?? 0} mülk • ${counts.settlements ?? 0} mahsup • ${counts.people ?? 0} kişi
-                </div>
-              </div>
-              <button type="button" data-restore-cloud-date="${d}" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">Bu Tarihe Dön</button>
-            </div>`;
-        }).join("");
-      }).catch((err) => {
-        statusEl.textContent = "Yedekler okunamadı.";
-        listEl.innerHTML = `<div class="text-xs text-rose-600 py-3">Hata: ${err.message}</div>`;
-      });
-    }
-
-    function persistState(skipSnapshot = false) {
-      if (!roomRef) return;
-      roomRef.set(state).then(() => {
-        runDailyCloudBackup(false);
-      }).catch((err) => {
-        console.error("Firebase yazma hatası:", err);
-        setSyncStatus(false, "Yazma hatası: " + err.message);
-      });
-    }
-
-    function sanitizeRoomKey(name) {
-      return String(name || "ekip-ortak")
-        .trim()
-        .replace(/[.#$\[\]/]/g, "-") || "ekip-ortak";
+    try {
+      firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
+      db = firebase.database();
+      connectRoom(currentRoom);
+    } catch (err) {
+      setSyncStatus(false, "Bağlantı hatası");
+      console.error(err);
     }
 
     function connectRoom(roomName) {
-      currentRoom = sanitizeRoomKey(roomName || "ekip-ortak");
-      localStorage.setItem("hesap_room", currentRoom);
-      $("roomLabel").textContent = currentRoom;
-      $("roomInput").value = currentRoom;
+      if (roomRef) roomRef.off();
+      roomRef = db.ref("odalar/" + roomName);
 
-      const url = new URL(window.location.href);
-      url.searchParams.set("room", currentRoom);
-      window.history.replaceState({}, "", url.toString());
-
-      if (roomRef) {
-        roomRef.off();
-      }
-      setSyncStatus(false, "Bulut bağlantısı kuruluyor...");
-      roomRef = db.ref("odalar/" + currentRoom);
-
-      roomRef.on(
-        "value",
-        (snap) => {
-          const val = snap.val();
-          if (!val) {
-            state = { people: [...DEFAULT_PEOPLE], properties: [], entries: [], settlements: [] };
-            roomRef.set(state).catch((err) => {
-              console.error("Firebase ilk kurulum yazma hatası:", err);
-              setSyncStatus(false, "Yazma hatası: " + (err && err.message ? err.message : "İzin reddedildi"));
-            });
-          } else {
-            state = normalizeRoomData(val);
-          }
-          if (!state.people.includes(currentUser)) {
-            currentUser = state.people[0] || "";
-          }
-          setSyncStatus(true, "Canlı senkronize");
-          renderAll();
-          if (state.entries.length || state.properties.length || state.settlements.length) {
-            runDailyCloudBackup(false);
-          }
-        },
-        (err) => {
-          console.error("Firebase okuma hatası:", err);
-          setSyncStatus(false, "Bağlantı hatası: " + (err && err.message ? err.message : "Bilinmeyen hata"));
+      roomRef.on("value", (snapshot) => {
+        const val = snapshot.val();
+        if (!val) {
+          roomRef.set({
+            members: DEFAULT_MEMBERS,
+            expenses: [],
+            properties: [],
+            logs: [{
+              id: "log_" + Date.now(),
+              time: new Date().toISOString(),
+              actor: "Sistem",
+              type: "INFO",
+              text: "Ortak hesap odası oluşturuldu (8 kişi tanımlandı)."
+            }]
+          });
+          return;
         }
+
+        appState.members = Array.isArray(val.members) && val.members.length ? val.members : [...DEFAULT_MEMBERS];
+        appState.expenses = val.expenses ? Object.values(val.expenses) : [];
+        appState.properties = val.properties ? Object.values(val.properties) : [];
+        appState.logs = val.logs ? Object.values(val.logs) : [];
+
+        appState.expenses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        appState.logs.sort((a, b) => new Date(b.time) - new Date(a.time));
+
+        setSyncStatus(true, "Canlı senkronize");
+        syncSelectors();
+        renderAll();
+      }, (error) => {
+        setSyncStatus(false, "Okuma izni hatası (Rules kontrol edin)");
+        console.error(error);
+      });
+    }
+
+    function saveStateToCloud(newLogEntry = null) {
+      if (newLogEntry) {
+        appState.logs.unshift(newLogEntry);
+        if (appState.logs.length > 250) appState.logs = appState.logs.slice(0, 250);
+      }
+      roomRef.set({
+        members: appState.members,
+        expenses: appState.expenses,
+        properties: appState.properties,
+        logs: appState.logs
+      }).catch(err => {
+        showToast("Kaydedilirken hata oluştu: " + err.message);
+      });
+    }
+
+    function setSyncStatus(ok, text) {
+      document.getElementById("syncDot").className = "inline-block w-2 h-2 rounded-full " + (ok ? "bg-emerald-500" : "bg-rose-500");
+      document.getElementById("syncText").textContent = text;
+    }
+
+    function setActiveUser(name) {
+      activeUser = name;
+      localStorage.setItem("ortak_aktif_kullanici", name);
+      document.getElementById("payerSelect").value = name;
+    }
+
+    function changeRoom() {
+      const next = prompt("Bağlanmak istediğiniz oda kodunu yazın:", currentRoom);
+      if (!next) return;
+      const cleaned = next.trim().replace(/[^a-zA-Z0-9-_]/g, "");
+      if (!cleaned) return;
+      currentRoom = cleaned;
+      document.getElementById("roomBadge").textContent = currentRoom;
+      window.history.replaceState({}, "", `${window.location.pathname}?oda=${encodeURIComponent(currentRoom)}`);
+      connectRoom(currentRoom);
+      showToast(`"${currentRoom}" odasına geçildi.`);
+    }
+
+    function copyShareLink() {
+      const url = `${window.location.origin}${window.location.pathname}?oda=${encodeURIComponent(currentRoom)}`;
+      navigator.clipboard.writeText(url).then(() => {
+        showToast("Grup linki kopyalandı!");
+      }).catch(() => prompt("Bu linki kopyalayıp paylaşın:", url));
+    }
+
+    function syncSelectors() {
+      const members = appState.members;
+      if (!members.includes(activeUser)) activeUser = members[0];
+
+      document.getElementById("activeUserSelect").innerHTML = members.map(m => `<option value="${m}" ${m === activeUser ? "selected" : ""}>${m}</option>`).join("");
+      const payerSel = document.getElementById("payerSelect");
+      const prevPayer = payerSel.value || activeUser;
+      payerSel.innerHTML = members.map(m => `<option value="${m}" ${m === prevPayer ? "selected" : ""}>${m}</option>`).join("");
+
+      const personFilter = document.getElementById("personFilter");
+      const prevFilter = personFilter.value || "ALL";
+      personFilter.innerHTML = `<option value="ALL">Tüm Kişiler</option>` + members.map(m => `<option value="${m}" ${m === prevFilter ? "selected" : ""}>${m}</option>`).join("");
+
+      const checkedBefore = new Set(Array.from(document.querySelectorAll('input[name="participant"]:checked')).map(el => el.value));
+      const useDefaultAll = checkedBefore.size === 0;
+      document.getElementById("participantsBox").innerHTML = members.map(m => {
+        const checked = useDefaultAll || checkedBefore.has(m) ? "checked" : "";
+        return `
+          <label class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-300 text-xs font-medium">
+            <input type="checkbox" name="participant" value="${m}" ${checked} onchange="updateSplitPreview()" class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span class="truncate">${m}</span>
+          </label>
+        `;
+      }).join("");
+
+      document.getElementById("memberCount").textContent = members.length;
+      updatePeriodOptions();
+      updateSplitPreview();
+    }
+
+    function selectAllParticipants(flag) {
+      document.querySelectorAll('input[name="participant"]').forEach(cb => cb.checked = flag);
+      updateSplitPreview();
+    }
+
+    function updateSplitPreview() {
+      const amount = parseFloat(document.getElementById("amountInput").value) || 0;
+      const installments = parseInt(document.getElementById("installmentSelect").value, 10) || 1;
+      const selected = Array.from(document.querySelectorAll('input[name="participant"]:checked')).map(el => el.value);
+      const preview = document.getElementById("splitPreview");
+      if (amount <= 0 || selected.length === 0) {
+        preview.textContent = "Tutar ve en az 1 kişi seçildiğinde pay tutarı görünür.";
+        return;
+      }
+      const perPerson = amount / selected.length;
+      const perMonth = perPerson / installments;
+      preview.innerHTML = installments > 1
+        ? `Kişi başı toplam <b>${formatTRY(perPerson)}</b> • Aylık taksit: <b>${formatTRY(perMonth)}</b> (${selected.length} kişi)`
+        : `Kişi başı tek seferlik pay: <b>${formatTRY(perPerson)}</b> (${selected.length} kişi)`;
+    }
+
+    document.getElementById("amountInput").addEventListener("input", updateSplitPreview);
+
+    function addMonthsYM(ym, add) {
+      const [y, m] = ym.split("-").map(Number);
+      const d = new Date(y, (m - 1) + add, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function formatYM(ym) {
+      if (!ym || ym === "ALL") return "Tüm Zamanlar";
+      const [y, m] = ym.split("-");
+      const aylar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+      return `${aylar[parseInt(m, 10) - 1]} ${y}`;
+    }
+
+    function updatePeriodOptions() {
+      const months = new Set([currentYM]);
+      appState.expenses.forEach(exp => (exp.items || []).forEach(it => { if (it.month) months.add(it.month); }));
+      const sorted = Array.from(months).sort();
+      const sel = document.getElementById("periodFilter");
+      const currentVal = sel.value || "ALL";
+      sel.innerHTML = `<option value="ALL">Tüm Zamanlar (Açık Bakiyeler)</option>` +
+        sorted.map(m => `<option value="${m}" ${m === currentVal ? "selected" : ""}>${formatYM(m)} Dönemi</option>`).join("");
+    }
+
+    function handleAddExpense(e) {
+      e.preventDefault();
+      Select").value;
+      const amount = parseFloat(document.getElementById("amountInput").value);
+      const desc = document.getElementById("descInput").value.trim();
+      const installments = parseInt(document.getElementById("installmentSelect").value, 10) || 1;
+      const startMonth = document.getElementById("startMonthInput").value || currentYM;
+      const participants = Array.from(document.querySelectorAll('input[name="participant"]:checked')).map(el => el.value);
+
+      if (!payer || !desc || !(amount > 0) || participants.length === 0) {
+        showToast("Lütfen tüm alanları ve en az bir kişiyi seçin.");
+        return;
+      }
+
+      const perInstallment = Number(((amount / participants.length) / installments).toFixed(2));
+      const items = [];
+      for (let t = 0; t < installments; t++) {
+        const month = addMonthsYM(startMonth, t);
+        participants.forEach(person => {
+          if (person === payer) return;
+          items.push({
+            id: `it_${Date.now()}_${t}_${Math.random().toString(36).slice(2, 6)}`,
+            debtor: person,
+            creditor: payer,
+            month,
+            installmentNo: t + 1,
+            installmentTotal: installments,
+            amount: perInstallment,
+            paid: false,
+            paidAt: null
+          });
+        });
+      }
+
+      appState.expenses.unshift({
+        id: "exp_" + Date.now(),
+        createdAt: new Date().toISOString(),
+        createdBy: activeUser,
+        payer,
+        description: desc,
+        totalAmount: Number(amount.toFixed(2)),
+        installments,
+        startMonth,
+        participants,
+        items
+      });
+
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: "ADD",
+        text: `${payer} adına "${desc}" için ${formatTRY(amount)} (${installments > 1 ? installments + " taksit" : "peşin"}) girildi. Paylaşanlar: ${participants.join(", ")}.`
+      });
+
+      document.getElementById("descInput").value = "";
+      document.getElementById("amountInput").value = "";
+      updateSplitPreview();
+      showToast("Ödeme kaydedildi ve karşılıklı borçlar güncellendi.");
+    }
+
+    function toggleItemPaid(expenseId, itemId) {
+      const exp = appState.expenses.find(x => x.id === expenseId);
+      if (!exp) return;
+      const item = (exp.items || []).find(i => i.id === itemId);
+      if (!item) return;
+      item.paid = !item.paid;
+      item.paidAt = item.paid ? new Date().toISOString() : null;
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: item.paid ? "PAID" : "UNPAID",
+        text: item.paid
+          ? `${item.debtor} → ${item.creditor} (${exp.description} ${item.installmentNo}/${item.installmentTotal} - ${formatTRY(item.amount)}) ÖDENDİ işaretlendi.`
+          : `${item.debtor} → ${item.creditor} (${exp.description} ${item.installmentNo}/${item.installmentTotal}) tekrar ÖDENMEDİ yapıldı.`
+      });
+    }
+
+    function settlePair(personA, personB) {
+      const period = document.getElementById("periodFilter").value;
+      if (!confirm(`${personA} ile ${personB} arasındaki açık karşılıklı borçları mahsuplaştırıp kapatmak istiyor musunuz?`)) return;
+      let closedCount = 0;
+      appState.expenses.forEach(exp => {
+        (exp.items || []).forEach(it => {
+          if (it.paid) return;
+          if (period !== "ALL" && it.month !== period) return;
+          if ((it.debtor === personA && it.creditor === personB) || (it.debtor === personB && it.creditor === personA)) {
+            it.paid = true;
+            it.paidAt = new Date().toISOString();
+            closedCount++;
+          }
+        });
+      });
+      if (closedCount > 0) {
+        saveStateToCloud({
+          id: "log_" + Date.now(),
+          time: new Date().toISOString(),
+          actor: activeUser,
+          type: "SETTLE",
+          text: `${personA} ↔ ${personB} arasındaki ${closedCount} açık kalem mahsuplaştırılarak kapatıldı.`
+        });
+        showToast("Karşılıklı bakiye sıfırlandı.");
+      }
+    }
+
+    function deleteExpense(expenseId) {
+      const idx = appState.expenses.findIndex(x => x.id === expenseId);
+      if (idx === -1) return;
+      const exp = appState.expenses[idx];
+      if (!confirm(`"${exp.description}" (${formatTRY(exp.totalAmount)}) kaydını silmek istiyor musunuz?`)) return;
+      appState.expenses.splice(idx, 1);
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: "DELETE",
+        text: `"${exp.description}" (${exp.payer} - ${formatTRY(exp.totalAmount)}) harcaması silindi.`
+      });
+    }
+
+    function setSettlementMode(mode) {
+      settlementMode = mode;
+      document.getElementById("tabPairwise").className = mode === "PAIRWISE"
+        ? "px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition"
+        : "px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition";
+      document.getElementById("tabSimplified").className = mode === "SIMPLIFIED"
+        ? "px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition"
+        : "px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition";
+      renderSettlements();
+    }
+
+    function ensurePropertiesState() {
+      if (!Array.isArray(appState.properties)) appState.properties = [];
+    }
+
+    function ensureRentalState(prop) {
+      if (!prop.rentalRules) {
+        prop.rentalRules = { mode: "DIRECT_TO_LOAN_NO_SPLIT" };
+      }
+      if (!Array.isArray(prop.rentalIncomes)) prop.rentalIncomes = [];
+      if (!Array.isArray(prop.rentalDistributions)) prop.rentalDistributions = [];
+      if (!Array.isArray(prop.loans)) prop.loans = [];
+      if (!Array.isArray(prop.contributions)) prop.contributions = [];
+    }
+
+    function computePropertyShares(prop) {
+      ensureRentalState(prop);
+      const totals = {};
+      appState.members.forEach(m => (totals[m] = 0));
+
+      (prop.contributions || []).forEach(c => {
+        if (totals[c.payer] !== undefined) totals[c.payer] += Number(c.amount) || 0;
+      });
+
+      (prop.loans || []).forEach(loan => {
+        const payers = loan.payers || {};
+        const sumWeights = Object.values(payers).reduce((a, b) => a + (Number(b) || 0), 0);
+        const totalLoanCash = (Number(loan.paidSoFar) || 0) + (Number(loan.cardFeePaidSoFar) || 0);
+        if (sumWeights > 0 && totalLoanCash > 0) {
+          Object.entries(payers).forEach(([person, w]) => {
+            if (totals[person] !== undefined) {
+              totals[person] += (totalLoanCash * (Number(w) || 0)) / sumWeights;
+            }
+          });
+        } else if (totals[loan.borrower] !== undefined) {
+          totals[loan.borrower] += totalLoanCash;
+        }
+      });
+
+      const grandTotal = Object.values(totals).reduce((a, b) => a + b, 0);
+      const dynamicPct = {};
+      appState.members.forEach(m => {
+        dynamicPct[m] = grandTotal > 0 ? Number(((totals[m] / grandTotal) * 100).toFixed(2)) : 0;
+      });
+
+      const activePct = prop.shareMode === "LOCKED" && prop.lockedShares ? prop.lockedShares : dynamicPct;
+      return { totals, grandTotal, dynamicPct, activePct };
+    }
+
+    function getMemberRentalIncomeTotals(prop) {
+      ensureRentalState(prop);
+      const totals = {};
+      appState.members.forEach(m => (totals[m] = 0));
+      (prop.rentalDistributions || []).forEach(dist => {
+        Object.entries(dist.perPerson || {}).forEach(([person, val]) => {
+          if (totals[person] !== undefined) {
+            totals[person] = Number((totals[person] + (Number(val) || 0)).toFixed(2));
+          }
+        });
+      });
+      return totals;
+    }
+
+    function openAddPropertyModal() {
+      const name = prompt("Yeni mülk adı (ör. Yeni Ev):");
+      if (!name || !name.trim()) return;
+      ensurePropertiesState();
+      appState.properties.push({
+        id: "prop_" + Date.now(),
+        name: name.trim(),
+        shareMode: "DYNAMIC",
+        lockedAt: null,
+        lockedShares: {},
+        rentalRules: { mode: "DIRECT_TO_LOAN_NO_SPLIT" },
+        rentalIncomes: [],
+        rentalDistributions: [],
+        loans: [],
+        contributions: []
+      });
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: "INFO",
+        text: `"${name.trim()}" mülkü eklendi (dinamik pay oranı modu aktif).`
+      });
+    }
+
+    function promptAddContribution(propId) {
+      const prop = appState.properties.find(p => p.id === propId);
+      if (!prop) return;
+      const payer = prompt(`Ödemeyi yapan kişi (${appState.members.join(", ")}):`, activeUser);
+      if (!payer || !appState.members.includes(payer.trim())) {
+        showToast("Geçerli bir kişi adı girin.");
+        return;
+      }
+      const amount = parseFloat(prompt("Ödeme tutarı (₺):", "10000"));
+      if (!(amount > 0)) return;
+      const note = prompt("Açıklama (ör. Peşinat / Kapora / Tadilat):", "Mülk katkısı") || "Mülk katkısı";
+
+      prop.contributions.push({
+        id: "cnt_" + Date.now(),
+        payer: payer.trim(),
+        amount: Number(amount.toFixed(2)),
+        month: currentYM,
+        note: note.trim(),
+        createdAt: new Date().toISOString()
+      });
+
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: "ADD",
+        text: `"${prop.name}" mülküne ${payer.trim()} tarafından ${formatTRY(amount)} katkı eklendi (${note.trim()}).`
+      });
+    }
+
+    function promptAddLoan(propId) {
+      const prop = appState.properties.find(p => p.id === propId);
+      if (!prop) return;
+      ensureRentalState(prop);
+      const title = prompt("Kredi adı (ör. Konut Kredisi - Fatma):", "Konut Kredisi");
+      if (!title) return;
+      const borrower = prompt("Krediyi çeken kişi / kaynak (ör. Fatma, Rıdvan, Dış Kredi):", activeUser) || activeUser;
+      const principal = parseFloat(prompt("Kredi anapara miktarı (₺):", "2000000")) || 0;
+      const paymentDay = parseInt(prompt("Aylık ödeme günü (1-31):", "15"), 10) || 15;
+      const months = parseInt(prompt("Vade (kaç ay):", "60"), 10) || 60;
+      const interestRate = parseFloat(prompt("Faiz oranı (%):", "2.88")) || 0;
+      const totalRepayment = parseFloat(prompt("Toplam geri ödeme tutarı (₺):", "0")) || 0;
+      const paidSoFar = parseFloat(prompt("Şimdiye kadar ödenen kredi tutarı (₺):", "0")) || 0;
+      const cardFeeTotal = parseFloat(prompt("Kredi kartına bölünen toplam masraf (₺, yoksa 0):", "0")) || 0;
+      const cardFeeInstallments = cardFeeTotal > 0 ? (parseInt(prompt("Masraf taksit sayısı:", "6"), 10) || 1) : 0;
+      const cardFeePaidSoFar = cardFeeTotal > 0 ? (parseFloat(prompt("Şimdiye kadar ödenen masraf tutarı (₺):", "0")) || 0) : 0;
+
+      const payerMapStr = prompt(
+        `Bu krediyi kim yüzde kaç ödüyor? Örnek: Fatma:50, Rıdvan:50\n(Boş bırakırsanız %100 ${borrower} kabul edilir)`,
+        `${borrower}:100`
       );
+      const payers = {};
+      if (payerMapStr && payerMapStr.trim()) {
+        payerMapStr.split(",").forEach(part => {
+          const [k, v] = part.split(":").map(s => s && s.trim());
+          if (k && !isNaN(parseFloat(v))) payers[k] = parseFloat(v);
+        });
+      }
+
+      prop.loans.push({
+        id: "loan_" + Date.now(),
+        title: title.trim(),
+        borrower: borrower.trim(),
+        principal,
+        paymentDay,
+        months,
+        interestRate,
+        totalRepayment,
+        paidSoFar,
+        cardFeeTotal,
+        cardFeeInstallments,
+        cardFeePaidSoFar,
+        payers: Object.keys(payers).length ? payers : { [borrower.trim()]: 100 }
+      });
+
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: "ADD",
+        text: `"${prop.name}" mülküne "${title.trim()}" kredisi eklendi (${months} ay, gün ${paymentDay}, faiz %${interestRate}).`
+      });
     }
 
-    function switchTab(tabName) {
-      document.querySelectorAll(".tab-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tab === tabName);
+    function promptAddRentalIncome(propId) {
+      const prop = appState.properties.find(p => p.id === propId);
+      if (!prop) return;
+      ensureRentalState(prop);
+      const amount = parseFloat(prompt("Tahsil edilen kira tutarı (₺):", "35000"));
+      if (!(amount > 0)) return;
+      const month = prompt("Kira ayı (YYYY-AA):", currentYM) || currentYM;
+      const loanListText = prop.loans.map((l, idx) => `${idx + 1}: ${l.title}`).join("\n");
+      let targetLoan = prop.loans[0] || null;
+      if (prop.loans.length > 1) {
+        const pick = parseInt(prompt(`Kira hangi krediye düşülsün?\n${loanListText}`, "1"), 10);
+        if (pick >= 1 && pick <= prop.loans.length) targetLoan = prop.loans[pick - 1];
+      }
+
+      if (targetLoan) {
+        targetLoan.paidSoFar = Number(((Number(targetLoan.paidSoFar) || 0) + amount).toFixed(2));
+      }
+
+      const isLocked = prop.shareMode === "LOCKED";
+      const newRent = {
+        id: "rent_" + Date.now(),
+        month,
+        amount,
+        targetLoanId: targetLoan ? targetLoan.id : null,
+        appliedToLoan: true,
+        distributedByShare: isLocked,
+        note: `${month} kirası`
+      };
+      prop.rentalIncomes.unshift(newRent);
+
+      if (isLocked && prop.lockedShares) {
+        const perPerson = {};
+        appState.members.forEach(m => {
+          const pct = Number(prop.lockedShares[m]) || 0;
+          if (pct > 0) perPerson[m] = Number(((amount * pct) / 100).toFixed(2));
+        });
+        prop.rentalDistributions.unshift({ rentId: newRent.id, month, totalAmount: amount, perPerson });
+      }
+
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: "ADD",
+        text: isLocked
+          ? `"${prop.name}" kira geliri (${formatTRY(amount)}, ${month}) krediye eklendi ve kilitli pay oranlarına göre gelir dağıtımına işlendi.`
+          : `"${prop.name}" kira geliri (${formatTRY(amount)}, ${month}) paylaştırılmadan doğrudan "${targetLoan ? targetLoan.title : "kredi"}" ödemesine eklendi.`
       });
-      $("tab-overview").classList.toggle("hidden", tabName !== "overview");
-      $("tab-myview").classList.toggle("hidden", tabName !== "myview");
-      $("tab-properties").classList.toggle("hidden", tabName !== "properties");
-      $("tab-people").classList.toggle("hidden", tabName !== "people");
     }
 
-    function buildTransfersFromBalances(balances) {
-      const debtors = [];
-      const creditors = [];
-      Object.entries(balances).forEach(([person, val]) => {
-        const r = round2(val);
-        if (r < -0.01) debtors.push({ person, amount: Math.abs(r) });
-        if (r > 0.01) creditors.push({ person, amount: r });
+    function lockPropertySharesFromHistory(propId) {
+      const prop = appState.properties.find(p => p.id === propId);
+      if (!prop) return;
+      ensureRentalState(prop);
+      const { dynamicPct } = computePropertyShares(prop);
+
+      const defaultStr = appState.members
+        .filter(m => (dynamicPct[m] || 0) > 0)
+        .map(m => `${m}:${dynamicPct[m]}`)
+        .join(", ");
+
+      const input = prompt(
+        "Sabitlenecek pay oranlarını onaylayın veya düzenleyin (toplam %100 olmalıdır).\nGeçmişte krediye yatırılan TÜM kira gelirleri zorunlu olarak bu oranlara göre gelir kısmında dağıtılacaktır:",
+        defaultStr || "Rıdvan:50, Fatma:50"
+      );
+      if (!input) return;
+
+      const nextShares = {};
+      input.split(",").forEach(part => {
+        const [k, v] = part.split(":").map(s => s && s.trim());
+        if (k && !isNaN(parseFloat(v))) nextShares[k] = Number(parseFloat(v).toFixed(2));
       });
 
+      const sum = Object.values(nextShares).reduce((a, b) => a + b, 0);
+      if (Math.abs(sum - 100) > 0.5) {
+        showToast(`Pay oranları toplamı %100 olmalıdır (mevcut: %${sum.toFixed(1)}).`);
+        return;
+      }
+
+      prop.shareMode = "LOCKED";
+      prop.lockedAt = new Date().toISOString();
+      prop.lockedShares = nextShares;
+
+      prop.rentalRules.mode = "DISTRIBUTE_BY_SHARE";
+      prop.rentalDistributions = [];
+      let totalRetroRent = 0;
+
+      (prop.rentalIncomes || []).forEach(rent => {
+        const rentAmt = Number(rent.amount) || 0;
+        totalRetroRent += rentAmt;
+        rent.distributedByShare = true;
+        const perPerson = {};
+        appState.members.forEach(m => {
+          const pct = Number(nextShares[m]) || 0;
+          if (pct > 0) perPerson[m] = Number(((rentAmt * pct) / 100).toFixed(2));
+        });
+        prop.rentalDistributions.push({ rentId: rent.id, month: rent.month, totalAmount: rentAmt, perPerson });
+      });
+
+      saveStateToCloud({
+        id: "log_" + Date.now(),
+        time: new Date().toISOString(),
+        actor: activeUser,
+        type: "SETTLE",
+        text: `"${prop.name}" pay oranları sabitlendi. Geçmişte krediye yatırılan toplam ${formatTRY(totalRetroRent)} kira geliri zorunlu olarak pay oranlarına göre gelir kısmında dağıtıldı.`
+      });
+      showToast("Pay oranları sabitlendi ve tüm geçmiş kiralar dağıtıldı.");
+    }
+
+    function renderProperties() {
+      ensurePropertiesState();
+      const container = document.getElementById("propertiesList");
+      if (!container) return;
+
+      if (appState.properties.length === 0) {
+        container.innerHTML = `<div class="text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-6 text-center">Henüz mülk eklenmedi. Yeni aldığınız evi, kredileri ve kira gelirini eklemek için "+ Yeni Mülk Ekle" butonuna basın.</div>`;
+        return;
+      }
+
+      container.innerHTML = appState.properties.map(prop => {
+        ensureRentalState(prop);
+        const { activePct, grandTotal } = computePropertyShares(prop);
+        const totalRent = (prop.rentalIncomes || []).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const rentTotals = getMemberRentalIncomeTotals(prop);
+
+        const shareBadges = appState.members
+          .filter(m => (activePct[m] || 0) > 0)
+          .map(m => `<span class="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium">${m}: <b>%${activePct[m]}</b></span>`)
+          .join("");
+
+        const rentShareBadges = prop.shareMode === "LOCKED" && totalRent > 0
+          ? appState.members
+              .filter(m => (rentTotals[m] || 0) > 0)
+              .map(m => `<span class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-medium">${m}: <b>${formatTRY(rentTotals[m])}</b></span>`)
+              .join("")
+          : "";
+
+        const loansHtml = (prop.loans || []).map(l => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-900">${l.title} <span class="text-slate-400 font-normal">(${l.borrower})</span></div>
+              <div class="text-slate-500 mt-0.5">
+                Anapara: <b>${formatTRY(l.principal)}</b> • Toplam Geri Ödeme: <b>${formatTRY(l.totalRepayment)}</b> • ${l.months} ay • Gün ${l.paymentDay} • Faiz %${l.interestRate}
+                ${l.cardFeeTotal > 0 ? ` • Kart Masraf: <b>${formatTRY(l.cardFeeTotal)}</b> (${l.cardFeeInstallments} taksit)` : ""}
+              </div>
+            </div>
+            <div class="text-right font-semibold text-indigo-700 tabular-nums">
+              Ödenen: ${formatTRY((l.paidSoFar || 0) + (l.cardFeePaidSoFar || 0))}
+            </div>
+          </div>
+        `).join("");
+
+        return `
+          <div class="border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-900">${prop.name}</h3>
+                <div class="text-xs text-slate-500">
+                  Mod: <b>${prop.shareMode === "LOCKED" ? "Sabit / Kilitli Pay (Kiralar Dağıtılıyor)" : "Dinamik Pay (Kiralar Direkt Kredide)"}</b> •
+                  Toplam Katkı: <b>${formatTRY(grandTotal)}</b> •
+                  Toplam Kira: <b>${formatTRY(totalRent)}</b>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="promptAddContribution('${prop.id}')" class="text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold px-2.5 py-1.5 rounded-lg">+ Katkı</button>
+                <button type="button" onclick="promptAddLoan('${prop.id}')" class="text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold px-2.5 py-1.5 rounded-lg">+ Kredi</button>
+                <button type="button" onclick="promptAddRentalIncome('${prop.id}')" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold px-2.5 py-1.5 rounded-lg">+ Kira Geliri</button>
+                <button type="button" onclick="lockPropertySharesFromHistory('${prop.id}')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold px-2.5 py-1.5 rounded-lg">
+                  ${prop.shareMode === "LOCKED" ? "Oranı Güncelle" : "Pay Oranını Sabitle"}
+                </button>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${shareBadges || '<span class="text-xs text-slate-400">Henüz katkı girilmedi.</span>'}</div>
+            ${rentShareBadges ? `<div class="pt-1"><div class="text-[11px] font-semibold text-emerald-700 mb-1">Dağıtılan Toplam Kira Gelir Payları (Geçmiş + Yeni):</div><div class="flex flex-wrap gap-1.5">${rentShareBadges}</div></div>` : ""}
+            <div class="space-y-2">${loansHtml || '<div class="text-xs text-slate-400">Bu mülke henüz kredi eklenmedi.</div>'}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderStats();
+      renderSettlements();
+      renderProperties();
+      renderExpenses();
+      renderLogs();
+    }
+
+    function getFilteredUnpaidItems() {
+      const period = document.getElementById("periodFilter").value;
+      const unpaid = [];
+      appState.expenses.forEach(exp => {
+        (exp.items || []).forEach(it => {
+          if (it.paid) return;
+          if (period !== "ALL" && it.month !== period) return;
+          unpaid.push({ ...it, description: exp.description });
+        });
+      });
+      return unpaid;
+    }
+
+    function renderStats() {
+      const period = document.getElementById("periodFilter").value;
+      let totalSpent = 0;
+      appState.expenses.forEach(exp => {
+        if (period === "ALL") {
+          totalSpent += exp.totalAmount;
+        } else {
+          const endMonth = addMonthsYM(exp.startMonth, exp.installments - 1);
+          if (period >= exp.startMonth && period <= endMonth) totalSpent += (exp.totalAmount / exp.installments);
+        }
+      });
+      const unpaid = getFilteredUnpaidItems();
+      const openDebt = unpaid.reduce((acc, it) => acc + it.amount, 0);
+      const netSum = computePairwiseNet(unpaid).reduce((acc, p) => acc + p.amount, 0);
+
+      document.getElementById("statTotalSpent").textContent = formatTRY(totalSpent);
+      document.getElementById("statPeriodLabel").textContent = period === "ALL" ? "Tüm zamanlar harcaması" : `${formatYM(period)} dönemi payı`;
+      document.getElementById("statOpenDebt").textContent = formatTRY(openDebt);
+      document.getElementById("statNetTransfer").textContent = formatTRY(netSum);
+    }
+
+    function computePairwiseNet(unpaidItems) {
+      const raw = {};
+      unpaidItems.forEach(it => {
+        const key = `${it.debtor}|${it.creditor}`;
+        raw[key] = (raw[key] || 0) + it.amount;
+      });
+      const members = appState.members;
+      const results = [];
+      for (let i = 0; i < members.length; i++) {
+        for (let j = i + 1; j < members.length; j++) {
+          const a = members[i], b = members[j];
+          const aOwesB = raw[`${a}|${b}`] || 0;
+          const bOwesA = raw[`${b}|${a}`] || 0;
+          const diff = Number((aOwesB - bOwesA).toFixed(2));
+          if (Math.abs(diff) >= 0.01) {
+            results.push({
+              from: diff > 0 ? a : b,
+              to: diff > 0 ? b : a,
+              amount: Math.abs(diff),
+              offsetAmount: Math.min(aOwesB, bOwesA)
+            });
+          }
+        }
+      }
+      return results.sort((x, y) => y.amount - x.amount);
+    }
+
+    function computeSimplifiedTransfers(unpaidItems) {
+      const net = {};
+      appState.members.forEach(m => net[m] = 0);
+      unpaidItems.forEach(it => {
+        net[it.debtor] = (net[it.debtor] || 0) - it.amount;
+        net[it.creditor] = (net[it.creditor] || 0) + it.amount;
+      });
+      const debtors = [], creditors = [];
+      Object.entries(net).forEach(([person, val]) => {
+        const rounded = Number(val.toFixed(2));
+        if (rounded < -0.01) debtors.push({ person, amount: Math.abs(rounded) });
+        if (rounded > 0.01) creditors.push({ person, amount: rounded });
+      });
       debtors.sort((a, b) => b.amount - a.amount);
       creditors.sort((a, b) => b.amount - a.amount);
 
       const transfers = [];
-
-      for (let d = 0; d < debtors.length; d++) {
-        if (debtors[d].amount < 0.01) continue;
-        for (let c = 0; c < creditors.length; c++) {
-          if (creditors[c].amount < 0.01) continue;
-          if (Math.abs(debtors[d].amount - creditors[c].amount) < 0.01) {
-            const pay = round2(debtors[d].amount);
-            transfers.push({ from: debtors[d].person, to: creditors[c].person, amount: pay });
-            debtors[d].amount = 0;
-            creditors[c].amount = 0;
-            break;
-          }
-        }
-      }
-
-      debtors.sort((a, b) => b.amount - a.amount);
-      creditors.sort((a, b) => b.amount - a.amount);
-
-      let i = 0;
-      let j = 0;
+      let i = 0, j = 0;
       while (i < debtors.length && j < creditors.length) {
-        if (debtors[i].amount < 0.01) { i++; continue; }
-        if (creditors[j].amount < 0.01) { j++; continue; }
-
         const pay = Math.min(debtors[i].amount, creditors[j].amount);
-        if (pay >= 0.01) {
-          transfers.push({
-            from: debtors[i].person,
-            to: creditors[j].person,
-            amount: round2(pay)
-          });
-        }
-        debtors[i].amount = round2(debtors[i].amount - pay);
-        creditors[j].amount = round2(creditors[j].amount - pay);
+        if (pay >= 0.01) transfers.push({ from: debtors[i].person, to: creditors[j].person, amount: Number(pay.toFixed(2)) });
+        debtors[i].amount = Number((debtors[i].amount - pay).toFixed(2));
+        creditors[j].amount = Number((creditors[j].amount - pay).toFixed(2));
         if (debtors[i].amount < 0.01) i++;
         if (creditors[j].amount < 0.01) j++;
       }
-
       return transfers;
     }
 
-    function isIncomeOnlyForPerson(prop, person) {
-      return Boolean(prop && Array.isArray(prop.incomeOnlyPeople) && prop.incomeOnlyPeople.includes(person));
-    }
-
-    function getEntryShares(entry, allowedPeople) {
-      const amount = Number(entry.amount || 0);
-      const isIncome = entry.type === "income";
-      const shares = {};
-      const prop = entry.propertyId ? state.properties.find((pr) => pr.id === entry.propertyId) : null;
-
-      if (prop && prop.shares) {
-        const entriesArr = Object.entries(prop.shares).filter(([person, pct]) => {
-          if (!allowedPeople.includes(person) || Number(pct) <= 0) return false;
-          if (!isIncome && isIncomeOnlyForPerson(prop, person)) return false;
-          return true;
-        });
-        const pctSum = entriesArr.reduce((acc, [, pct]) => acc + Number(pct), 0);
-        if (pctSum > 0) {
-          entriesArr.forEach(([person, pct]) => {
-            shares[person] = (amount * Number(pct)) / pctSum;
-          });
-          return shares;
-        }
-      }
-
-      const targets = (Array.isArray(entry.splitWith) && entry.splitWith.length
-        ? entry.splitWith.filter((p) => allowedPeople.includes(p))
-        : allowedPeople).filter((p) => isIncome || !isIncomeOnlyForPerson(prop, p));
-      const count = targets.length || 1;
-      targets.forEach((person) => {
-        shares[person] = amount / count;
-      });
-      return shares;
-    }
-
-    function calculateLedger(entriesSubset = state.entries, participants = state.people, settlementsSubset = state.settlements) {
-      const balances = {};
-      participants.forEach((p) => { balances[p] = 0; });
-
-      let totalExpense = 0;
-      let totalIncome = 0;
-
-      entriesSubset.forEach((entry) => {
-        const amount = Number(entry.amount || 0);
-        if (amount <= 0) return;
-
-        const isIncome = entry.type === "income";
-        if (isIncome) totalIncome += amount;
-        else totalExpense += amount;
-
-        const shares = getEntryShares(entry, participants);
-
-        if (entry.actor && balances[entry.actor] !== undefined) {
-          balances[entry.actor] += isIncome ? -amount : amount;
-        }
-
-        Object.entries(shares).forEach(([person, shareAmt]) => {
-          if (balances[person] === undefined) balances[person] = 0;
-          balances[person] += isIncome ? shareAmt : -shareAmt;
-        });
+    function renderSettlements() {
+      const unpaid = getFilteredUnpaidItems();
+      const personNet = {};
+      appState.members.forEach(m => personNet[m] = 0);
+      unpaid.forEach(it => {
+        personNet[it.debtor] = (personNet[it.debtor] || 0) - it.amount;
+        personNet[it.creditor] = (personNet[it.creditor] || 0) + it.amount;
       });
 
-      settlementsSubset.forEach((st) => {
-        const amt = Number(st.amount || 0);
-        if (amt <= 0) return;
-        if (st.from && balances[st.from] !== undefined) {
-          balances[st.from] += amt;
-        }
-        if (st.to && balances[st.to] !== undefined) {
-          balances[st.to] -= amt;
-        }
-      });
+      document.getElementById("personNetBadges").innerHTML = appState.members.map(m => {
+        const val = Number((personNet[m] || 0).toFixed(2));
+        let color = "bg-slate-50 border-slate-200 text-slate-600", sign = "";
+        if (val > 0.01) { color = "bg-emerald-50 border-emerald-200 text-emerald-700"; sign = "+"; }
+        if (val < -0.01) { color = "bg-rose-50 border-rose-200 text-rose-700"; }
+        return `<div class="px-3 py-2 rounded-xl border ${color}"><div class="text-xs font-semibold truncate">${m}</div><div class="text-sm font-bold tabular-nums mt-0.5">${sign}${formatTRY(val)}</div></div>`;
+      }).join("");
 
-      const transfers = buildTransfersFromBalances(balances);
-      const transferVolume = round2(transfers.reduce((sum, t) => sum + t.amount, 0));
-
-      return {
-        balances,
-        transfers,
-        totalExpense: round2(totalExpense),
-        totalIncome: round2(totalIncome),
-        transferVolume
-      };
-    }
-
-    function formatMonthLabel(ym) {
-      if (!ym || ym.length < 7) return ym;
-      const [y, m] = ym.split("-");
-      const months = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-      const idx = Number(m) - 1;
-      return (months[idx] || m) + " " + y;
-    }
-
-    function syncSelectors() {
-      const userSel = $("currentUserSelect");
-      userSel.innerHTML = state.people
-        .map((p) => `<option value="${p}" ${p === currentUser ? "selected" : ""}>${p}</option>`)
-        .join("");
-
-      const editingEntryId = $("editingEntryId").value;
-      if (!editingEntryId) {
-        const actorSel = $("entryActor");
-        const prevActor = actorSel.value || currentUser;
-        actorSel.innerHTML = state.people
-          .map((p) => `<option value="${p}" ${p === prevActor ? "selected" : ""}>${p}</option>`)
-          .join("");
-
-        const propSel = $("entryProperty");
-        const prevProp = propSel.value;
-        propSel.innerHTML =
-          `<option value="">Genel Ortak (Mülk Dışı)</option>` +
-          state.properties.map((pr) => `<option value="${pr.id}" ${pr.id === prevProp ? "selected" : ""}>${pr.name}</option>`).join("");
-
-        const splitBox = $("splitCheckboxes");
-        const prevChecked = new Set([...document.querySelectorAll(".split-person-cb:checked")].map((c) => c.value));
-        const hasPrev = document.querySelectorAll(".split-person-cb").length > 0;
-        splitBox.innerHTML = state.people
-          .map(
-            (p) => `
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" class="split-person-cb rounded border-slate-300" value="${p}" ${!hasPrev || prevChecked.has(p) ? "checked" : ""} />
-              <span>${p}</span>
-            </label>`
-          )
-          .join("");
-      }
-
-      const payFrom = $("payFromSelect");
-      const payTo = $("payToSelect");
-      const opts = state.people.map((p) => `<option value="${p}">${p}</option>`).join("");
-      payFrom.innerHTML = opts;
-      payTo.innerHTML = opts;
-      if (state.people.includes(currentUser)) payFrom.value = currentUser;
-      if (state.people.length > 1) {
-        const other = state.people.find((p) => p !== payFrom.value);
-        if (other) payTo.value = other;
-      }
-
-      const filterSel = $("filterPropertySelect");
-      const prevFilter = filterSel.value || "ALL";
-      filterSel.innerHTML =
-        `<option value="ALL">Tüm Mülkler (Genel Oda)</option>` +
-        `<option value="GENERAL">Genel Ortak (Mülk Dışı)</option>` +
-        state.properties.map((pr) => `<option value="${pr.id}">Mülk: ${pr.name}</option>`).join("");
-      if ([...filterSel.options].some((o) => o.value === prevFilter)) {
-        filterSel.value = prevFilter;
-      }
-
-      const monthSel = $("filterMonthSelect");
-      const prevMonth = monthSel.value || "ALL";
-      const monthsSet = new Set(
-        state.entries
-          .map((e) => (e.date || "").slice(0, 7))
-          .filter((ym) => /^\d{4}-\d{2}$/.test(ym))
-      );
-      const sortedMonths = [...monthsSet].sort().reverse();
-      monthSel.innerHTML =
-        `<option value="ALL">Tüm Dönemler / Aylar</option>` +
-        sortedMonths.map((ym) => `<option value="${ym}">${formatMonthLabel(ym)}</option>`).join("");
-      if ([...monthSel.options].some((o) => o.value === prevMonth)) {
-        monthSel.value = prevMonth;
-      }
-
-      const editingPropId = $("editingPropId").value;
-      if (!editingPropId) {
-        const sharesInputs = $("propSharesInputs");
-        const existingValues = {};
-        const existingIncomeOnly = {};
-        document.querySelectorAll(".prop-share-input").forEach((inp) => {
-          existingValues[inp.dataset.sharePerson] = inp.value;
-        });
-        document.querySelectorAll(".prop-income-only-cb").forEach((cb) => {
-          existingIncomeOnly[cb.dataset.incomeOnlyPerson] = cb.checked;
-        });
-
-        sharesInputs.innerHTML = state.people
-          .map(
-            (p) => `
-            <div class="flex items-center justify-between gap-2 text-sm border border-slate-100 rounded-lg px-2.5 py-1.5 bg-slate-50/60">
-              <div class="flex flex-col">
-                <span class="font-medium text-slate-800">${p}</span>
-                <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
-                  <input type="checkbox" data-income-only-person="${p}" class="prop-income-only-cb rounded border-slate-300" ${existingIncomeOnly[p] ? "checked" : ""} />
-                  <span>Sadece Gelir (Gidere Ortak Yok)</span>
-                </label>
-              </div>
-              <div class="flex items-center gap-1">
-                <input type="number" step="0.01" min="0" max="100" data-share-person="${p}" value="${existingValues[p] ?? 0}" class="prop-share-input w-20 border border-slate-300 rounded-lg px-2 py-1 text-right text-sm bg-white" />
-                <span class="text-xs text-slate-500">%</span>
-              </div>
-            </div>`
-          )
-          .join("");
-      }
-
-      updateShareTotal();
-      updatePropertySplitPreview();
-    }
-
-    function updateShareTotal() {
-      let sum = 0;
-      document.querySelectorAll(".prop-share-input").forEach((inp) => {
-        sum += Number(inp.value || 0);
-      });
-      $("propShareTotal").textContent = round2(sum) + "%";
-    }
-
-    function updatePropertySplitPreview() {
-      const propId = $("entryProperty").value;
-      const amt = Number($("entryAmount").value || 0);
-      const type = $("entryType").value;
-      const isIncome = type === "income";
-      const box = $("propertySplitPreview");
-      const manualBox = $("manualSplitBox");
-
-      if (!propId) {
-        box.classList.add("hidden");
-        manualBox.classList.remove("hidden");
+      const listEl = document.getElementById("settlementList");
+      const items = settlementMode === "PAIRWISE" ? computePairwiseNet(unpaid) : computeSimplifiedTransfers(unpaid);
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200"><p class="text-sm font-semibold text-slate-700">Açık borç bulunmuyor</p></div>`;
         return;
       }
 
-      manualBox.classList.add("hidden");
-      box.classList.remove("hidden");
-      const prop = state.properties.find((p) => p.id === propId);
-      if (!prop) return;
-
-      const shareEntries = Object.entries(prop.shares || {}).filter(([person, pct]) => {
-        if (Number(pct) <= 0) return false;
-        if (!isIncome && isIncomeOnlyForPerson(prop, person)) return false;
-        return true;
-      });
-      const pctSum = shareEntries.reduce((a, [, b]) => a + Number(b), 0);
-      const actionLabel = isIncome ? "gelir payı" : "gider payı";
-
-      if (!shareEntries.length || pctSum <= 0) {
-        box.innerHTML = `<strong>${prop.name}</strong> için ${isIncome ? "gelir" : "gider"} payı alacak ortak bulunmuyor.`;
-        return;
-      }
-
-      const lines = shareEntries
-        .map(([person, pct]) => {
-          const shareMoney = amt > 0 ? fmtMoney((amt * Number(pct)) / pctSum) : round2(pct) + "%";
-          return `<li><strong>${person}</strong> (%${round2(pct)}): ${shareMoney} ${actionLabel}</li>`;
-        })
-        .join("");
-
-      const excludedNote = !isIncome && Array.isArray(prop.incomeOnlyPeople) && prop.incomeOnlyPeople.length
-        ? `<div class="text-[11px] text-slate-600 pt-1">Gidere ortak edilmeyenler: ${prop.incomeOnlyPeople.join(", ")}</div>`
-        : "";
-
-      box.innerHTML = `<div class="font-semibold">${prop.name} — ${isIncome ? "Gelir" : "Gider"} Dağılımı:</div><ul class="list-disc pl-4 space-y-0.5">${lines}</ul>${excludedNote}`;
-    }
-
-    function startEditEntry(entryId) {
-      const entry = state.entries.find((e) => e.id === entryId);
-      if (!entry) return;
-
-      switchTab("overview");
-      $("editingEntryId").value = entry.id;
-      $("entryFormTitle").textContent = "Kaydı Düzenle";
-      $("entrySubmitBtn").textContent = "Değişiklikleri Kaydet";
-      $("cancelEditEntryBtn").classList.remove("hidden");
-
-      $("entryActor").innerHTML = state.people
-        .map((p) => `<option value="${p}">${p}</option>`)
-        .join("");
-      $("entryProperty").innerHTML =
-        `<option value="">Genel Ortak (Mülk Dışı)</option>` +
-        state.properties.map((pr) => `<option value="${pr.id}">${pr.name}</option>`).join("");
-
-      const selectedSet = new Set(Array.isArray(entry.splitWith) && entry.splitWith.length ? entry.splitWith : state.people);
-      $("splitCheckboxes").innerHTML = state.people
-        .map(
-          (p) => `
-          <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" class="split-person-cb rounded border-slate-300" value="${p}" ${selectedSet.has(p) ? "checked" : ""} />
-            <span>${p}</span>
-          </label>`
-        )
-        .join("");
-
-      $("entryType").value = entry.type || "expense";
-      $("entryProperty").value = entry.propertyId || "";
-      $("entryActor").value = entry.actor || state.people[0];
-      $("entryAmount").value = entry.amount;
-      $("entryDesc").value = entry.desc || "";
-      $("entryDate").value = entry.date || new Date().toISOString().slice(0, 10);
-
-      updatePropertySplitPreview();
-      $("entryForm").scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-
-    function resetEntryForm() {
-      $("editingEntryId").value = "";
-      $("entryFormTitle").textContent = "Yeni Gelir / Gider Kaydı";
-      $("entrySubmitBtn").textContent = "Kaydı Ekle ve Dağıt";
-      $("cancelEditEntryBtn").classList.add("hidden");
-      $("entryAmount").value = "";
-      $("entryDesc").value = "";
-      $("entryDate").value = new Date().toISOString().slice(0, 10);
-      syncSelectors();
-    }
-
-    function startEditProperty(propId) {
-      const prop = state.properties.find((p) => p.id === propId);
-      if (!prop) return;
-
-      switchTab("properties");
-      $("editingPropId").value = prop.id;
-      $("propFormTitle").textContent = "Mülk & Hisseleri Düzenle";
-      $("propSubmitBtn").textContent = "Mülk Değişikliklerini Kaydet";
-      $("cancelEditPropBtn").classList.remove("hidden");
-
-      $("propName").value = prop.name || "";
-      $("propPurchasePrice").value = prop.purchasePrice || "";
-
-      $("propSharesInputs").innerHTML = state.people
-        .map((p) => {
-          const pctVal = Number(prop.shares?.[p] || 0);
-          const onlyInc = isIncomeOnlyForPerson(prop, p);
-          return `
-            <div class="flex items-center justify-between gap-2 text-sm border border-slate-100 rounded-lg px-2.5 py-1.5 bg-slate-50/60">
-              <div class="flex flex-col">
-                <span class="font-medium text-slate-800">${p}</span>
-                <label class="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
-                  <input type="checkbox" data-income-only-person="${p}" class="prop-income-only-cb rounded border-slate-300" ${onlyInc ? "checked" : ""} />
-                  <span>Sadece Gelir (Gidere Ortak Yok)</span>
-                </label>
+      listEl.innerHTML = items.map(tr => {
+        const offsetInfo = (settlementMode === "PAIRWISE" && tr.offsetAmount > 0.01)
+          ? `<span class="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-medium">Karşılıklı ${formatTRY(tr.offsetAmount)} düşüldü</span>` : "";
+        const settleBtn = settlementMode === "PAIRWISE"
+          ? `<button onclick="settlePair('${tr.from}', '${tr.to}')" class="text-xs bg-slate-900 hover:bg-indigo-600 text-white font-medium px-3 py-1.5 rounded-lg transition">Mahsuplaştır & Kapat</button>` : "";
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 text-sm">
+                <span class="font-bold text-rose-600">${tr.from}</span>
+                <span class="text-slate-400">→</span>
+                <span class="font-bold text-emerald-700">${tr.to}</span>
+                <span class="text-xs text-slate-500">ödeyecek</span>
               </div>
-              <div class="flex items-center gap-1">
-                <input type="number" step="0.01" min="0" max="100" data-share-person="${p}" value="${pctVal}" class="prop-share-input w-20 border border-slate-300 rounded-lg px-2 py-1 text-right text-sm bg-white" />
-                <span class="text-xs text-slate-500">%</span>
-              </div>
-            </div>`;
-        })
-        .join("");
-
-      updateShareTotal();
-      $("propertyForm").scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-
-    function resetPropertyForm() {
-      $("editingPropId").value = "";
-      $("propFormTitle").textContent = "Yeni Mülk & Hisse Oranı Ekle";
-      $("propSubmitBtn").textContent = "Mülkü Kaydet";
-      $("cancelEditPropBtn").classList.add("hidden");
-      $("propName").value = "";
-      $("propPurchasePrice").value = "";
-      document.querySelectorAll(".prop-share-input").forEach((inp) => { inp.value = "0"; });
-      document.querySelectorAll(".prop-income-only-cb").forEach((cb) => { cb.checked = false; });
-      syncSelectors();
-    }
-
-    function renderPersonalSummaryAndFlow(ledger) {
-      const me = currentUser;
-      const myBal = round2(ledger.balances[me] || 0);
-      const myIncoming = ledger.transfers.filter((t) => t.to === me);
-      const myOutgoing = ledger.transfers.filter((t) => t.from === me);
-
-      $("bannerUserName").textContent = me;
-      $("myViewTitleName").textContent = me;
-
-      if (myBal > 0.01) {
-        $("bannerSummaryText").innerHTML = `Net <strong class="text-emerald-400">${fmtMoney(myBal)}</strong> alacaklısın.`;
-      } else if (myBal < -0.01) {
-        $("bannerSummaryText").innerHTML = `Net <strong class="text-rose-400">${fmtMoney(Math.abs(myBal))}</strong> borçlusun.`;
-      } else {
-        $("bannerSummaryText").innerHTML = `Hesabın şu an <strong class="text-emerald-300">dengede (0,00 ₺)</strong>.`;
-      }
-
-      const badges = [];
-      myOutgoing.forEach((t) => {
-        badges.push(`<span class="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-100">Göndereceğin: <strong>${t.to}</strong> (${fmtMoney(t.amount)})</span>`);
-      });
-      myIncoming.forEach((t) => {
-        badges.push(`<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100">Alacağın: <strong>${t.from}</strong> (${fmtMoney(t.amount)})</span>`);
-      });
-      if (!badges.length) {
-        badges.push(`<span class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300">Bekleyen transferin yok</span>`);
-      }
-      $("bannerActionList").innerHTML = badges.join("");
-
-      const totalToSend = round2(myOutgoing.reduce((s, t) => s + t.amount, 0));
-      const totalToReceive = round2(myIncoming.reduce((s, t) => s + t.amount, 0));
-
-      $("myViewKpis").innerHTML = `
-        <span class="px-3 py-1 rounded-full ${myBal >= 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">Net Durum: ${fmtMoney(myBal)}</span>
-        <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Alacak: ${fmtMoney(totalToReceive)}</span>
-        <span class="px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Borç: ${fmtMoney(totalToSend)}</span>
-      `;
-
-      const personalTransfersHtml = [];
-      myOutgoing.forEach((t) => {
-        personalTransfersHtml.push(`
-          <div class="flex items-center justify-between gap-2 bg-white border border-rose-200 rounded-xl p-3 text-sm">
-            <div>
-              <span class="text-xs font-semibold text-rose-600 block">Ödeme Yapacaksın</span>
-              <strong>${t.to}</strong> kişisine <strong>${fmtMoney(t.amount)}</strong>
+              <div>${offsetInfo}</div>
             </div>
-            <button type="button" data-settle-from="${t.from}" data-settle-to="${t.to}" data-settle-amount="${t.amount}" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Ödendi İşaretle</button>
-          </div>`);
-      });
-      myIncoming.forEach((t) => {
-        personalTransfersHtml.push(`
-          <div class="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl p-3 text-sm">
-            <div>
-              <span class="text-xs font-semibold text-emerald-600 block">Tahsil Edeceksin</span>
-              <strong>${t.from}</strong> kişisinden <strong>${fmtMoney(t.amount)}</strong>
+            <div class="flex items-center gap-3">
+              <span class="text-base font-bold text-slate-900 tabular-nums">${formatTRY(tr.amount)}</span>
+              ${settleBtn}
             </div>
-            <button type="button" data-settle-from="${t.from}" data-settle-to="${t.to}" data-settle-amount="${t.amount}" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Tahsil Edildi</button>
-          </div>`);
-      });
-      $("myViewTransfers").innerHTML = personalTransfersHtml.length
-        ? personalTransfersHtml.join("")
-        : `<div class="text-sm text-slate-500">Şu an senin için bekleyen borç veya alacak transferi yok.</div>`;
-
-      const events = [];
-      state.entries.forEach((entry) => {
-        const amount = Number(entry.amount || 0);
-        if (amount <= 0) return;
-        const isIncome = entry.type === "income";
-        const shares = getEntryShares(entry, state.people);
-        const myShare = Number(shares[me] || 0);
-        const isActor = entry.actor === me;
-
-        if (!isActor && myShare <= 0) return;
-
-        let netImpact = 0;
-        if (isActor) netImpact += isIncome ? -amount : amount;
-        if (myShare > 0) netImpact += isIncome ? myShare : -myShare;
-        netImpact = round2(netImpact);
-
-        const prop = entry.propertyId ? state.properties.find((p) => p.id === entry.propertyId) : null;
-        const detailParts = [];
-        if (isActor) detailParts.push(isIncome ? `Tahsil ettin (${fmtMoney(amount)})` : `Ödedin (${fmtMoney(amount)})`);
-        if (myShare > 0) detailParts.push(isIncome ? `Gelir payın (+${fmtMoney(myShare)})` : `Gider payın (-${fmtMoney(myShare)})`);
-
-        events.push({
-          date: entry.date || "-",
-          title: `${entry.desc} <span class="text-xs text-slate-500 block">${detailParts.join(" • ")}</span>`,
-          propName: prop ? prop.name : "Genel Ortak",
-          netImpact
-        });
-      });
-
-      state.settlements.forEach((st) => {
-        if (st.from !== me && st.to !== me) return;
-        const amt = Number(st.amount || 0);
-        const isSender = st.from === me;
-        const noteText = st.note ? `<span class="text-xs text-slate-500 block">Not: ${st.note}</span>` : "";
-        events.push({
-          date: st.date || "-",
-          title: (isSender
-            ? `Mahsup Ödemesi Gönderildi → <strong>${st.to}</strong>`
-            : `Mahsup Ödemesi Alındı ← <strong>${st.from}</strong>`) + noteText,
-          propName: "Mahsuplaşma",
-          netImpact: round2(isSender ? amt : -amt)
-        });
-      });
-
-      $("myViewTimelineBody").innerHTML = events.length
-        ? [...events]
-            .reverse()
-            .map((ev) => {
-              const color = ev.netImpact > 0.01 ? "text-emerald-600" : ev.netImpact < -0.01 ? "text-rose-600" : "text-slate-600";
-              const sign = ev.netImpact > 0.01 ? "+" : "";
-              return `
-                <tr>
-                  <td class="py-2.5 px-2 whitespace-nowrap text-slate-600">${ev.date}</td>
-                  <td class="py-2.5 px-2 text-slate-800">${ev.title}</td>
-                  <td class="py-2.5 px-2 text-slate-600">${ev.propName}</td>
-                  <td class="py-2.5 px-2 text-right font-semibold ${color}">${sign}${fmtMoney(ev.netImpact)}</td>
-                </tr>`;
-            })
-            .join("")
-        : `<tr><td colspan="4" class="py-6 text-center text-slate-500">Bu kişi için henüz işlem kaydı bulunmuyor.</td></tr>`;
+          </div>`;
+      }).join("");
     }
 
-    function renderPropertySettlement() {
-      const filterVal = $("filterPropertySelect").value || "ALL";
-      const filterMonth = $("filterMonthSelect").value || "ALL";
-      const card = $("propertySettlementCard");
-      const selectedProp = state.properties.find((p) => p.id === filterVal);
+    function renderExpenses() {
+      const period = document.getElementById("periodFilter").value;
+      const personFilter = document.getElementById("personFilter").value;
+      const container = document.getElementById("expensesList");
+      const filtered = appState.expenses.filter(exp => {
+        const hasMatch = (exp.items || []).some(it =>
+          (period === "ALL" || it.month === period) &&
+          (personFilter === "ALL" || it.debtor === personFilter || it.creditor === personFilter)
+        );
+        return hasMatch || (period === "ALL" && personFilter === "ALL");
+      });
 
-      if (!selectedProp) {
-        card.classList.add("hidden");
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">Henüz kayıtlı harcama yok.</div>`;
         return;
       }
 
-      card.classList.remove("hidden");
-      const propEntries = state.entries.filter((e) => {
-        if (e.propertyId !== selectedProp.id) return false;
-        if (filterMonth !== "ALL" && !(e.date || "").startsWith(filterMonth)) return false;
-        return true;
-      });
-      const shareholderNames = Object.entries(selectedProp.shares || {})
-        .filter(([person, pct]) => state.people.includes(person) && Number(pct) > 0)
-        .map(([person]) => person);
-
-      const propActors = propEntries.map((e) => e.actor).filter((a) => state.people.includes(a));
-      const participants = [...new Set([...shareholderNames, ...propActors])];
-      const activeParticipants = participants.length ? participants : state.people;
-
-      const propLedger = calculateLedger(propEntries, activeParticipants, []);
-
-      $("propSettlementTitle").textContent = `${selectedProp.name} — Mülk Özel Mahsuplaşması${filterMonth !== "ALL" ? " (" + formatMonthLabel(filterMonth) + ")" : ""}`;
-      $("propSettlementSubtitle").textContent = shareholderNames.length
-        ? `Hissedarlar: ${shareholderNames.join(", ")}`
-        : "Bu mülk için tanımlı hissedar payı bulunmuyor";
-
-      $("propSettlementTotals").innerHTML = `
-        <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800">Gider: ${fmtMoney(propLedger.totalExpense)}</span>
-        <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">Gelir: ${fmtMoney(propLedger.totalIncome)}</span>
-        <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-900">Net: ${fmtMoney(propLedger.totalIncome - propLedger.totalExpense)}</span>
-      `;
-
-      $("propBalancesGrid").innerHTML = activeParticipants
-        .map((person) => {
-          const val = round2(propLedger.balances[person] || 0);
-          const pct = Number(selectedProp.shares?.[person] || 0);
-          const onlyIncome = isIncomeOnlyForPerson(selectedProp, person);
-          const color = val > 0.01 ? "text-emerald-600" : val < -0.01 ? "text-rose-600" : "text-slate-600";
-          const tag = val > 0.01 ? "Alacaklı / Net +" : val < -0.01 ? "Borçlu / Net -" : "Dengede";
-          return `
-            <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between">
+      container.innerHTML = filtered.map(exp => {
+        const visibleItems = (exp.items || []).filter(it =>
+          (period === "ALL" || it.month === period) &&
+          (personFilter === "ALL" || it.debtor === personFilter || it.creditor === personFilter)
+        );
+        const itemsHtml = visibleItems.map(it => `
+          <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg ${it.paid ? "bg-slate-50 opacity-70" : "bg-white border border-slate-100"} text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-semibold text-slate-800">${it.debtor}</span>
+              <span class="text-slate-400">→ ${it.creditor}</span>
+              <span class="text-slate-400">• ${formatYM(it.month)} (${it.installmentNo}/${it.installmentTotal})</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold tabular-nums text-slate-800">${formatTRY(it.amount)}</span>
+              <span class="text-[11px] font-semibold ${it.paid ? "text-emerald-700 bg-emerald-100" : "text-rose-700 bg-rose-100"} px-2 py-0.5 rounded-md">${it.paid ? "Ödendi" : "Ödenmedi"}</span>
+              <button onclick="toggleItemPaid('${exp.id}', '${it.id}')" class="px-2 py-1 rounded-md border text-[11px] font-semibold transition ${it.paid ? "border-slate-300 text-slate-600" : "border-indigo-200 bg-indigo-50 text-indigo-700"}">${it.paid ? "Geri Al" : "Ödendi Yap"}</button>
+            </div>
+          </div>`).join("");
+        return `
+          <div class="border border-slate-200 rounded-xl p-3.5 space-y-2.5 bg-slate-50/40">
+            <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="font-semibold text-sm">${person} ${pct > 0 ? `<span class="text-xs text-indigo-600 font-normal">(%${round2(pct)})</span>` : ""}</div>
-                <div class="text-xs text-slate-500">${tag}${onlyIncome ? " • Sadece Gelir" : ""}</div>
-              </div>
-              <div class="font-bold text-sm ${color}">${fmtMoney(val)}</div>
-            </div>`;
-        })
-        .join("");
-
-      $("propTransfersList").innerHTML = propLedger.transfers.length
-        ? propLedger.transfers
-            .map(
-              (t) => `
-              <div class="flex items-center justify-between border border-slate-200 rounded-xl px-3.5 py-2 text-sm bg-slate-50">
-                <div><strong class="text-rose-700">${t.from}</strong> → <strong class="text-emerald-700">${t.to}</strong></div>
-                <div class="font-bold text-slate-900">${fmtMoney(t.amount)}</div>
-              </div>`
-            )
-            .join("")
-        : `<div class="text-sm text-slate-500">Bu mülk için hissedarlar arası mahsuplaşma transferi gerekmiyor.</div>`;
-    }
-
-    function renderAll() {
-      syncSelectors();
-      const ledger = calculateLedger(state.entries, state.people, state.settlements);
-      const { balances, transfers, totalExpense, totalIncome, transferVolume } = ledger;
-
-      $("kpiExpense").textContent = fmtMoney(totalExpense);
-      $("kpiIncome").textContent = fmtMoney(totalIncome);
-      $("kpiTransferVolume").textContent = fmtMoney(transferVolume);
-      $("kpiCounts").textContent = `${state.properties.length} / ${state.people.length}`;
-
-      renderPersonalSummaryAndFlow(ledger);
-
-      $("balancesGrid").innerHTML = state.people
-        .map((person) => {
-          const val = round2(balances[person] || 0);
-          const isMe = person === currentUser;
-          const color = val > 0.01 ? "text-emerald-600" : val < -0.01 ? "text-rose-600" : "text-slate-600";
-          const tag = val > 0.01 ? "Alacaklı / Net +" : val < -0.01 ? "Borçlu / Net -" : "Dengede";
-          return `
-            <div class="border ${isMe ? "border-slate-900 bg-slate-50" : "border-slate-200"} rounded-xl p-3 flex items-center justify-between">
-              <div>
-                <div class="font-semibold text-sm">${person} ${isMe ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-900 text-white ml-1">Sen</span>` : ""}</div>
-                <div class="text-xs text-slate-500">${tag}</div>
-              </div>
-              <div class="font-bold text-sm ${color}">${fmtMoney(val)}</div>
-            </div>`;
-        })
-        .join("");
-
-      $("transfersList").innerHTML = transfers.length
-        ? transfers
-            .map(
-              (t) => `
-              <div class="flex items-center justify-between gap-2 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50">
-                <div><strong class="text-rose-700">${t.from}</strong> → <strong class="text-emerald-700">${t.to}</strong></div>
-                <div class="flex items-center gap-2.5">
-                  <span class="font-bold text-slate-900">${fmtMoney(t.amount)}</span>
-                  <button type="button" data-settle-from="${t.from}" data-settle-to="${t.to}" data-settle-amount="${t.amount}" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Ödendi</button>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-sm text-slate-900">${exp.description}</span>
+                  <span class="text-[11px] font-medium bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">${exp.installments > 1 ? exp.installments + " Taksit" : "Peşin"}</span>
                 </div>
-              </div>`
-            )
-            .join("")
-        : `<div class="text-sm text-slate-500">Tüm hesaplar dengede, mahsuplaşma transferi gerekmiyor.</div>`;
-
-      $("settlementsHistoryList").innerHTML = state.settlements.length
-        ? [...state.settlements]
-            .reverse()
-            .map(
-              (st) => `
-              <div class="flex items-center justify-between gap-2 border border-emerald-100 bg-emerald-50/50 rounded-xl px-3 py-2 text-xs">
-                <div>
-                  <span class="text-slate-500 mr-1.5">${st.date || "-"}</span>
-                  <strong>${st.from}</strong> → <strong>${st.to}</strong> kişisine <strong>${fmtMoney(st.amount)}</strong> ödedi
-                  ${st.note ? `<span class="text-slate-600 ml-1">(${st.note})</span>` : ""}
-                </div>
-                <button type="button" data-delete-settlement="${st.id}" class="text-rose-600 hover:underline whitespace-nowrap">Geri Al</button>
-              </div>`
-            )
-            .join("")
-        : `<div class="text-xs text-slate-500">Henüz kaydedilmiş mahsup ödemesi yok.</div>`;
-
-      renderPropertySettlement();
-
-      const filterVal = $("filterPropertySelect").value || "ALL";
-      const filterMonth = $("filterMonthSelect").value || "ALL";
-      const filteredEntries = state.entries.filter((e) => {
-        if (filterVal === "GENERAL" && e.propertyId) return false;
-        if (filterVal !== "ALL" && filterVal !== "GENERAL" && e.propertyId !== filterVal) return false;
-        if (filterMonth !== "ALL" && !(e.date || "").startsWith(filterMonth)) return false;
-        return true;
-      });
-
-      const periodExp = round2(filteredEntries.filter((e) => e.type !== "income").reduce((s, e) => s + Number(e.amount || 0), 0));
-      const periodInc = round2(filteredEntries.filter((e) => e.type === "income").reduce((s, e) => s + Number(e.amount || 0), 0));
-      $("filteredPeriodSummary").textContent = `${filteredEntries.length} kayıt • Filtre Geliri: ${fmtMoney(periodInc)} • Filtre Gideri: ${fmtMoney(periodExp)}`;
-
-      $("entriesTableBody").innerHTML = filteredEntries.length
-        ? [...filteredEntries]
-            .reverse()
-            .map((e) => {
-              const prop = state.properties.find((p) => p.id === e.propertyId);
-              const isIncome = e.type === "income";
-              const sharesMap = getEntryShares(e, state.people);
-              const shareDetails = Object.entries(sharesMap)
-                .filter(([, amt]) => Number(amt) > 0.009)
-                .map(([person, amt]) => `${person}: ${isIncome ? "+" : "-"}${fmtMoney(amt)}`)
-                .join(" • ");
-              return `
-                <tr>
-                  <td class="py-2.5 px-2 whitespace-nowrap text-slate-600 align-top">${e.date || "-"}</td>
-                  <td class="py-2.5 px-2 whitespace-nowrap align-top">
-                    <span class="px-2 py-0.5 rounded-full text-xs font-medium ${isIncome ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">
-                      ${isIncome ? "Gelir" : "Gider"}
-                    </span>
-                  </td>
-                  <td class="py-2.5 px-2 font-medium text-slate-800 align-top">${prop ? prop.name : "Genel Ortak"}</td>
-                  <td class="py-2.5 px-2 text-slate-700 align-top">
-                    <div>${e.desc}</div>
-                    ${shareDetails ? `<div class="text-[11px] text-slate-500 mt-0.5 leading-snug">Etki: ${shareDetails}</div>` : ""}
-                  </td>
-                  <td class="py-2.5 px-2 text-slate-700 align-top">${e.actor}</td>
-                  <td class="py-2.5 px-2 text-right font-semibold align-top ${isIncome ? "text-emerald-700" : "text-rose-700"}">${fmtMoney(e.amount)}</td>
-                  <td class="py-2.5 px-2 text-right whitespace-nowrap space-x-2 align-top">
-                    <button type="button" data-edit-entry="${e.id}" class="text-xs text-indigo-600 font-medium hover:underline">Düzenle</button>
-                    <button type="button" data-delete-entry="${e.id}" class="text-xs text-rose-600 hover:underline">Sil</button>
-                  </td>
-                </tr>`;
-            })
-            .join("")
-        : `<tr><td colspan="7" class="py-6 text-center text-slate-500">Seçili filtreye uygun kayıt bulunmuyor.</td></tr>`;
-
-      $("propertiesList").innerHTML = state.properties.length
-        ? state.properties
-            .map((prop) => {
-              const propEntries = state.entries.filter((e) => e.propertyId === prop.id);
-              const propExp = round2(propEntries.filter((e) => e.type !== "income").reduce((a, b) => a + Number(b.amount || 0), 0));
-              const propInc = round2(propEntries.filter((e) => e.type === "income").reduce((a, b) => a + Number(b.amount || 0), 0));
-              const netProp = round2(propInc - propExp);
-
-              const expenseShareEntries = Object.entries(prop.shares || {}).filter(
-                ([person, pct]) => Number(pct) > 0 && !isIncomeOnlyForPerson(prop, person)
-              );
-              const expensePctSum = expenseShareEntries.reduce((a, [, b]) => a + Number(b), 0);
-
-              const shareBadges = Object.entries(prop.shares || {})
-                .filter(([, pct]) => Number(pct) > 0)
-                .map(([person, pct]) => {
-                  const onlyIncome = isIncomeOnlyForPerson(prop, person);
-                  const incShare = propInc * (Number(pct) / 100);
-                  const expShare = onlyIncome || expensePctSum <= 0 ? 0 : propExp * (Number(pct) / expensePctSum);
-                  const personNet = round2(incShare - expShare);
-                  return `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs text-slate-700">
-                    <strong>${person}</strong>: %${round2(pct)}${onlyIncome ? " (Sadece Gelir)" : ""} • Gider: ${fmtMoney(expShare)} • Gelir: ${fmtMoney(incShare)} • Net: <strong class="${personNet >= 0 ? "text-emerald-700" : "text-rose-700"}">${fmtMoney(personNet)}</strong>
-                  </span>`;
-                })
-                .join("");
-
-              return `
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 class="text-base font-bold text-slate-900">${prop.name}</h3>
-                      <div class="text-xs text-slate-500">${prop.purchasePrice ? "Alış Bedeli: " + fmtMoney(prop.purchasePrice) : "Alış bedeli girilmemiş"}</div>
-                    </div>
-                    <div class="space-x-2 whitespace-nowrap">
-                      <button type="button" data-edit-prop="${prop.id}" class="text-xs text-indigo-600 font-medium hover:underline">Düzenle</button>
-                      <button type="button" data-delete-prop="${prop.id}" class="text-xs text-rose-600 hover:underline">Mülkü Sil</button>
-                    </div>
-                  </div>
-                  <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-xl">
-                    <div><span class="text-slate-500 block">Mülk Gideri</span><strong class="text-rose-600">${fmtMoney(propExp)}</strong></div>
-                    <div><span class="text-slate-500 block">Mülk Geliri</span><strong class="text-emerald-600">${fmtMoney(propInc)}</strong></div>
-                    <div><span class="text-slate-500 block">Mülk Net</span><strong class="text-slate-900">${fmtMoney(netProp)}</strong></div>
-                  </div>
-                  <div class="flex flex-wrap gap-1.5">${shareBadges || `<span class="text-xs text-slate-500">Hisse payı tanımlanmamış.</span>`}</div>
-                </div>`;
-            })
-            .join("")
-        : `<div class="bg-white border border-slate-200 rounded-2xl p-6 text-sm text-slate-500">Henüz kayıtlı mülk yok. Soldaki formdan mülk ve hisse oranları ekleyebilirsin.</div>`;
-
-      $("peopleList").innerHTML = state.people
-        .map(
-          (p) => `
-          <li class="py-2.5 flex items-center justify-between">
-            <span class="font-medium">${p}</span>
-            <button type="button" data-delete-person="${p}" class="text-xs text-rose-600 hover:underline">Kaldır</button>
-          </li>`
-        )
-        .join("");
+                <div class="text-xs text-slate-500 mt-0.5">Ödeyen: <b class="text-slate-700">${exp.payer}</b> • Toplam: <b class="text-slate-800 tabular-nums">${formatTRY(exp.totalAmount)}</b></div>
+              </div>
+              <button onclick="deleteExpense('${exp.id}')" class="text-xs text-slate-400 hover:text-rose-600 font-medium px-2 py-1">Sil</button>
+            </div>
+            <div class="space-y-1.5 pt-1">${itemsHtml || '<div class="text-xs text-slate-400">Bu harcamada diğer kişilere borç payı yok.</div>'}</div>
+          </div>`;
+      }).join("");
     }
 
-    function recordSettlement(from, to, amount, note = "") {
-      const cleanAmt = round2(amount);
-      if (!from || !to || from === to || cleanAmt <= 0) return;
-      pushUndoSnapshot();
-      state.settlements.push({
-        id: "stl_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        from,
-        to,
-        amount: cleanAmt,
-        note: (note || "").trim(),
-        date: new Date().toISOString().slice(0, 10)
-      });
-      persistState();
-      renderAll();
+    function renderLogs() {
+      const container = document.getElementById("auditLogList");
+      document.getElementById("logCountBadge").textContent = `${appState.logs.length} kayıt`;
+      const typeColors = { ADD: "bg-indigo-100 text-indigo-700", PAID: "bg-emerald-100 text-emerald-700", UNPAID: "bg-amber-100 text-amber-700", SETTLE: "bg-purple-100 text-purple-700", DELETE: "bg-rose-100 text-rose-700", INFO: "bg-slate-100 text-slate-600" };
+      const typeLabels = { ADD: "Yeni Kayıt", PAID: "Ödendi", UNPAID: "Geri Alındı", SETTLE: "Mahsuplaşma", DELETE: "Silindi", INFO: "Bilgi" };
+      container.innerHTML = appState.logs.map(log => {
+        const timeStr = new Date(log.time).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        return `
+          <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/70 text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md font-semibold text-[10px] ${typeColors[log.type] || typeColors.INFO}">${typeLabels[log.type] || "İşlem"}</span>
+                <span class="font-bold text-slate-800">${log.actor || "Kullanıcı"}</span>
+              </div>
+              <span class="text-[11px] text-slate-400 tabular-nums">${timeStr}</span>
+            </div>
+            <p class="text-slate-600 leading-relaxed">${log.text}</p>
+          </div>`;
+      }).join("");
     }
 
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-    });
+    function openModal(id) { renderMembersModal(); const el = document.getElementById(id); el.classList.remove("hidden"); el.classList.add("flex"); }
+    function closeModal(id) { const el = document.getElementById(id); el.classList.add("hidden"); el.classList.remove("flex"); }
+    function renderMembersModal() {
+      document.getElementById("membersModalList").innerHTML = appState.members.map(m => `
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 text-sm">
+          <span class="font-medium text-slate-800">${m}</span>
+          <button onclick="removeMember('${m}')" class="text-xs text-rose-600 hover:underline font-medium">Çıkar</button>
+        </div>`).join("");
+    }
+    function handleAddMember(e) {
+      e.preventDefault();
+      const input = document.getElementById("newMemberInput");
+      const name = input.value.trim();
+      if (!name || appState.members.includes(name)) return;
+      appState.members.push(name);
+      saveStateToCloud({ id: "log_" + Date.now(), time: new Date().toISOString(), actor: activeUser, type: "INFO", text: `Kişi listesine "${name}" eklendi.` });
+      input.value = "";
+      renderMembersModal();
+    }
+    function removeMember(name) {
+      if (appState.members.length <= 2) { showToast("En az 2 kişi kalmalıdır."); return; }
+      appState.members = appState.members.filter(m => m !== name);
+      saveStateToCloud({ id: "log_" + Date.now(), time: new Date().toISOString(), actor: activeUser, type: "INFO", text: `Kişi listesinden "${name}" çıkarıldı.` });
+      renderMembersModal();
+    }
 
-    $("quickAddEntryBtn")?.addEventListener("click", () => {
-      switchTab("overview");
-      $("entryAmount")?.focus();
-    });
-
-    $("currentUserSelect").addEventListener("change", (e) => {
-      currentUser = e.target.value;
-      localStorage.setItem("hesap_user", currentUser);
-      if (!$("editingEntryId").value) {
-        $("entryActor").value = currentUser;
-      }
-      renderAll();
-    });
-
-    $("switchRoomBtn").addEventListener("click", () => connectRoom($("roomInput").value));
-
-    $("copyLinkBtn").addEventListener("click", () => {
-      navigator.clipboard?.writeText(window.location.href);
-      alert("Oda bağlantısı kopyalandı.");
-    });
-
-    $("undoSnapshotBtn")?.addEventListener("click", () => {
-      if (!undoStack.length) return;
-      if (!confirm("Son yapılan değişiklik geri alınıp önceki duruma dönülsün mü?")) return;
-      try {
-        const prevJson = undoStack.pop();
-        state = normalizeRoomData(JSON.parse(prevJson));
-        if (!state.people.includes(currentUser)) {
-          currentUser = state.people[0] || "";
-        }
-        updateUndoBtn();
-        resetEntryForm();
-        resetPropertyForm();
-        persistState(true);
-        renderAll();
-      } catch (err) {
-        alert("Geri alma sırasında hata oluştu: " + err.message);
-      }
-    });
-
-    $("copyPeriodSummaryBtn")?.addEventListener("click", () => {
-      const filterVal = $("filterPropertySelect").value || "ALL";
-      const filterMonth = $("filterMonthSelect").value || "ALL";
-      const propObj = state.properties.find((p) => p.id === filterVal);
-      const scopeLabel = filterVal === "ALL" ? "Tüm Mülkler" : filterVal === "GENERAL" ? "Genel Ortak" : (propObj ? propObj.name : "Seçili Mülk");
-      const monthLabel = filterMonth === "ALL" ? "Tüm Dönemler" : formatMonthLabel(filterMonth);
-
-      const filteredEntries = state.entries.filter((e) => {
-        if (filterVal === "GENERAL" && e.propertyId) return false;
-        if (filterVal !== "ALL" && filterVal !== "GENERAL" && e.propertyId !== filterVal) return false;
-        if (filterMonth !== "ALL" && !(e.date || "").startsWith(filterMonth)) return false;
-        return true;
-      });
-
-      const periodLedger = calculateLedger(filteredEntries, state.people, []);
-      const lines = [
-        `📅 Dönem Özeti (${currentRoom} • ${monthLabel} • ${scopeLabel})`,
-        `• Kayıt Sayısı: ${filteredEntries.length}`,
-        `• Dönem Geliri: ${fmtMoney(periodLedger.totalIncome)}`,
-        `• Dönem Gideri: ${fmtMoney(periodLedger.totalExpense)}`,
-        `• Dönem Net Farkı: ${fmtMoney(periodLedger.totalIncome - periodLedger.totalExpense)}`,
-        "",
-        "👥 Kişi Bazlı Dönem Neti:"
-      ];
-
-      let hasNonZero = false;
-      state.people.forEach((p) => {
-        const bal = round2(periodLedger.balances[p] || 0);
-        if (Math.abs(bal) >= 0.01) {
-          hasNonZero = true;
-          lines.push(`- ${p}: ${bal > 0 ? "+" : ""}${fmtMoney(bal)}`);
-        }
-      });
-      if (!hasNonZero) lines.push("- Tüm ortaklar dengede (0,00 ₺).");
-
-      if (periodLedger.transfers.length) {
-        lines.push("", "💸 Dönem İçi Mahsup Transferleri:");
-        periodLedger.transfers.forEach((t) => {
-          lines.push(`- ${t.from} → ${t.to}: ${fmtMoney(t.amount)}`);
-        });
-      }
-
-      navigator.clipboard?.writeText(lines.join("\n"));
-      alert("Seçili dönem ve filtre özeti panoya kopyalandı.");
-    });
-
-    $("copySummaryBtn").addEventListener("click", () => {
-      const ledger = calculateLedger(state.entries, state.people, state.settlements);
-      const lines = [
-        `📊 Ortak Hesap & Mahsuplaşma Özeti (${currentRoom})`,
-        `• Toplam Gelir: ${fmtMoney(ledger.totalIncome)}`,
-        `• Toplam Gider: ${fmtMoney(ledger.totalExpense)}`,
-        `• Kalan Net Transfer: ${fmtMoney(ledger.transferVolume)}`,
-        "",
-        "💸 Yapılacak Transferler:"
-      ];
-      if (ledger.transfers.length) {
-        ledger.transfers.forEach((t) => {
-          lines.push(`- ${t.from} → ${t.to}: ${fmtMoney(t.amount)}`);
-        });
-      } else {
-        lines.push("- Tüm hesaplar dengede.");
-      }
-      navigator.clipboard?.writeText(lines.join("\n"));
-      alert("Mahsuplaşma özeti panoya kopyalandı.");
-    });
-
-    $("exportJsonBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    function exportJSON() {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `hesap-yedek-${currentRoom}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.href = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+      a.download = `ortak-hesap-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
       a.click();
-    });
-
-    $("cloudBackupsBtn")?.addEventListener("click", () => {
-      $("cloudBackupsModal").classList.remove("hidden");
-      loadCloudBackupsList();
-    });
-
-    function closeCloudBackupsModal() {
-      $("cloudBackupsModal")?.classList.add("hidden");
+      a.remove();
     }
 
-    $("closeCloudBackupsModalBtn")?.addEventListener("click", closeCloudBackupsModal);
-
-    $("cloudBackupsModal")?.addEventListener("click", (e) => {
-      if (e.target.id === "cloudBackupsModal" || e.target.closest("#closeCloudBackupsModalBtn")) {
-        closeCloudBackupsModal();
-      }
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && $("cloudBackupsModal") && !$("cloudBackupsModal").classList.contains("hidden")) {
-        closeCloudBackupsModal();
-      }
-    });
-
-    $("manualCloudSnapshotBtn")?.addEventListener("click", () => {
-      runDailyCloudBackup(true);
-    });
-
-    $("importJsonBtn").addEventListener("click", () => {
-      $("importJsonInput").click();
-    });
-
-    $("importJsonInput").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const parsed = JSON.parse(ev.target.result);
-          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.people)) {
-            alert("Geçersiz yedek dosyası formatı.");
-            return;
-          }
-          const normalized = normalizeRoomData(parsed);
-          const msg = [
-            `"${currentRoom}" odasındaki mevcut verilerin üzerine şu yedek yüklensin mi?`,
-            `• Kişi: ${normalized.people.length}`,
-            `• Mülk: ${normalized.properties.length}`,
-            `• Gelir/Gider Kaydı: ${normalized.entries.length}`,
-            `• Mahsup Ödemesi: ${normalized.settlements.length}`
-          ].join("\n");
-          if (!confirm(msg)) return;
-          pushUndoSnapshot();
-          state = normalized;
-          if (!state.people.includes(currentUser)) {
-            currentUser = state.people[0] || "";
-          }
-          resetEntryForm();
-          resetPropertyForm();
-          persistState();
-          renderAll();
-          alert("Yedek başarıyla geri yüklendi.");
-        } catch (err) {
-          alert("JSON dosyası okunamadı: " + err.message);
-        } finally {
-          $("importJsonInput").value = "";
-        }
-      };
-      reader.readAsText(file);
-    });
-
-    $("toggleManualPaymentBtn").addEventListener("click", () => {
-      $("manualPaymentForm").classList.toggle("hidden");
-    });
-
-    $("manualPaymentForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const from = $("payFromSelect").value;
-      const to = $("payToSelect").value;
-      const amount = Number($("payAmountInput").value);
-      const note = $("payNoteInput").value;
-      if (from === to) {
-        alert("Gönderen ve alan kişi aynı olamaz.");
-        return;
-      }
-      if (!amount || amount <= 0) return;
-      recordSettlement(from, to, amount, note);
-      $("payAmountInput").value = "";
-      $("payNoteInput").value = "";
-      $("manualPaymentForm").classList.add("hidden");
-    });
-
-    $("entryProperty").addEventListener("change", updatePropertySplitPreview);
-    $("entryAmount").addEventListener("input", updatePropertySplitPreview);
-    $("entryType").addEventListener("change", updatePropertySplitPreview);
-    $("filterPropertySelect").addEventListener("change", renderAll);
-    $("filterMonthSelect").addEventListener("change", renderAll);
-
-    $("toggleAllSplitBtn").addEventListener("click", () => {
-      const cbs = [...document.querySelectorAll(".split-person-cb")];
-      const allChecked = cbs.every((c) => c.checked);
-      cbs.forEach((c) => { c.checked = !allChecked; });
-    });
-
-    $("cancelEditEntryBtn").addEventListener("click", resetEntryForm);
-    $("cancelEditPropBtn").addEventListener("click", resetPropertyForm);
-
-    $("entryForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const amount = Number($("entryAmount").value);
-      const desc = $("entryDesc").value.trim();
-      if (!amount || amount <= 0 || !desc) return;
-
-      const splitWith = [...document.querySelectorAll(".split-person-cb:checked")].map((c) => c.value);
-      const editingId = $("editingEntryId").value;
-
-      const payload = {
-        id: editingId || ("ent_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
-        type: $("entryType").value,
-        propertyId: $("entryProperty").value || null,
-        actor: $("entryActor").value,
-        amount: round2(amount),
-        desc,
-        date: $("entryDate").value || new Date().toISOString().slice(0, 10),
-        splitWith
-      };
-
-      pushUndoSnapshot();
-      if (editingId) {
-        const idx = state.entries.findIndex((item) => item.id === editingId);
-        if (idx !== -1) state.entries[idx] = payload;
-      } else {
-        state.entries.push(payload);
-      }
-
-      persistState();
-      resetEntryForm();
-      renderAll();
-    });
-
-    document.addEventListener("input", (e) => {
-      if (e.target.classList.contains("prop-share-input")) {
-        updateShareTotal();
-      }
-    });
-
-    $("equalSharesBtn").addEventListener("click", () => {
-      const inputs = [...document.querySelectorAll(".prop-share-input")];
-      if (!inputs.length) return;
-      const each = round2(100 / inputs.length);
-      inputs.forEach((inp, idx) => {
-        if (idx < inputs.length - 1) {
-          inp.value = each;
-        } else {
-          const prevSum = inputs.slice(0, -1).reduce((s, el) => s + Number(el.value || 0), 0);
-          inp.value = round2(Math.max(0, 100 - prevSum));
-        }
-      });
-      updateShareTotal();
-    });
-
-    $("propertyForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const name = $("propName").value.trim();
-      if (!name) return;
-
-      const shares = {};
-      const incomeOnlyPeople = [];
-      let totalPct = 0;
-
-      document.querySelectorAll(".prop-share-input").forEach((inp) => {
-        const person = inp.dataset.sharePerson;
-        const pct = Number(inp.value || 0);
-        const onlyIncCb = document.querySelector(`.prop-income-only-cb[data-income-only-person="${person}"]`);
-        if (pct > 0) {
-          shares[person] = round2(pct);
-          totalPct += pct;
-          if (onlyIncCb && onlyIncCb.checked) {
-            incomeOnlyPeople.push(person);
-          }
-        }
-      });
-
-      if (Math.abs(totalPct - 100) > 0.5) {
-        alert("Hisse oranları toplamı %100 olmalıdır. Şu an: %" + round2(totalPct));
-        return;
-      }
-
-      const editingId = $("editingPropId").value;
-      const payload = {
-        id: editingId || ("prop_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
-        name,
-        purchasePrice: Number($("propPurchasePrice").value || 0),
-        shares,
-        incomeOnlyPeople
-      };
-
-      pushUndoSnapshot();
-      if (editingId) {
-        const idx = state.properties.findIndex((item) => item.id === editingId);
-        if (idx !== -1) state.properties[idx] = payload;
-      } else {
-        state.properties.push(payload);
-      }
-
-      persistState();
-      resetPropertyForm();
-      renderAll();
-    });
-
-    $("personForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const name = $("personNameInput").value.trim();
-      if (!name || state.people.includes(name)) return;
-      pushUndoSnapshot();
-      state.people.push(name);
-      $("personNameInput").value = "";
-      persistState();
-      renderAll();
-    });
-
-    document.addEventListener("click", (e) => {
-      const editEntryId = e.target.dataset.editEntry;
-      if (editEntryId) {
-        startEditEntry(editEntryId);
-        return;
-      }
-
-      const editPropId = e.target.dataset.editProp;
-      if (editPropId) {
-        startEditProperty(editPropId);
-        return;
-      }
-
-      const settleFrom = e.target.dataset.settleFrom;
-      if (settleFrom) {
-        const settleTo = e.target.dataset.settleTo;
-        const settleAmt = Number(e.target.dataset.settleAmount || 0);
-        if (confirm(`${settleFrom} → ${settleTo} (${fmtMoney(settleAmt)}) ödemesi yapıldı olarak işaretlensin mi?`)) {
-          recordSettlement(settleFrom, settleTo, settleAmt);
-        }
-        return;
-      }
-
-      const delSettlement = e.target.dataset.deleteSettlement;
-      if (delSettlement) {
-        if (confirm("Bu mahsup ödemesi kaydı geri alınsın mı?")) {
-          pushUndoSnapshot();
-          state.settlements = state.settlements.filter((item) => item.id !== delSettlement);
-          persistState();
-          renderAll();
-        }
-        return;
-      }
-
-      const delEntry = e.target.dataset.deleteEntry;
-      if (delEntry) {
-        if (confirm("Bu gelir/gider kaydı silinsin mi?")) {
-          if ($("editingEntryId").value === delEntry) resetEntryForm();
-          pushUndoSnapshot();
-          state.entries = state.entries.filter((item) => item.id !== delEntry);
-          persistState();
-          renderAll();
-        }
-        return;
-      }
-
-      const delProp = e.target.dataset.deleteProp;
-      if (delProp) {
-        if (confirm("Bu mülk silinsin mi? Bağlı kayıtlar Genel Ortak kategorisine taşınır.")) {
-          if ($("editingPropId").value === delProp) resetPropertyForm();
-          pushUndoSnapshot();
-          state.properties = state.properties.filter((item) => item.id !== delProp);
-          state.entries.forEach((item) => {
-            if (item.propertyId === delProp) item.propertyId = null;
-          });
-          persistState();
-          renderAll();
-        }
-        return;
-      }
-
-      const restoreCloudDate = e.target.dataset.restoreCloudDate;
-      if (restoreCloudDate) {
-        db.ref(`yedekler/${currentRoom}/${restoreCloudDate}`).once("value").then((snap) => {
-          const val = snap.val();
-          if (!val || !val.data) {
-            alert("Seçilen tarihe ait yedek verisi bulunamadı.");
-            return;
-          }
-          const normalized = normalizeRoomData(val.data);
-          const msg = [
-            `"${currentRoom}" odası ${restoreCloudDate} tarihli bulut yedeğine geri döndürülsün mü?`,
-            `• Kişi: ${normalized.people.length}`,
-            `• Mülk: ${normalized.properties.length}`,
-            `• Gelir/Gider Kaydı: ${normalized.entries.length}`,
-            `• Mahsup Ödemesi: ${normalized.settlements.length}`
-          ].join("\n");
-          if (!confirm(msg)) return;
-          pushUndoSnapshot();
-          state = normalized;
-          if (!state.people.includes(currentUser)) {
-            currentUser = state.people[0] || "";
-          }
-          resetEntryForm();
-          resetPropertyForm();
-          persistState(true);
-          renderAll();
-          $("cloudBackupsModal").classList.add("hidden");
-          alert(`${restoreCloudDate} tarihli yedek başarıyla geri yüklendi.`);
-        }).catch((err) => {
-          alert("Bulut yedeği yüklenirken hata oluştu: " + err.message);
-        });
-        return;
-      }
-
-      const delPerson = e.target.dataset.deletePerson;
-      if (delPerson && state.people.length > 1) {
-        if (confirm(`"${delPerson}" kişisi odadan kaldırılsın mı?`)) {
-          pushUndoSnapshot();
-          state.people = state.people.filter((p) => p !== delPerson);
-          if (currentUser === delPerson) currentUser = state.people[0];
-          persistState();
-          renderAll();
-        }
-      }
-    });
-
-    $("entryDate").value = new Date().toISOString().slice(0, 10);
-    renderAll();
-    connectRoom(currentRoom);
+    function formatTRY(num) { return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(num || 0); }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add("hidden"), 3200);
+    }
   </script>
-
-
 </body>
 </html>
+
+
+                  
