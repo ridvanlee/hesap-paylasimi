@@ -41,7 +41,35 @@
         <button type="button" onclick="copyShareLink()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">Linki Kopyala</button>
         <button type="button" onclick="openModal('membersModal')" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">Kişiler (<span id="memberCount">9</span>)</button>
         <button type="button" onclick="manualCloudBackup()" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg transition">Şimdi Yedekle</button>
-        <button type="button" onclick="exportJSON()" class="bg-white hover:bg-slate-50 text-slate-700 border
+        <button type="button" onclick="exportJSON()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">Yedek İndir</button>
+        <label class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition cursor-pointer">
+          Yedek Yükle
+          <input type="file" id="importJsonInput" accept=".json,application/json" onchange="importJSON(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Toplam Harcama</div>
+        <div id="statTotalSpent" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">0,00 ₺</div>
+        <div class="text-xs text-slate-400 mt-1">Tüm kayıtlar toplamı</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Yapılan Mahsuplaşma</div>
+        <div id="statSettled" class="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">0,00 ₺</div>
+        <div class="text-xs text-slate-400 mt-1">Ödenen borçlar toplamı</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs font-medium text-slate-500 uppercase tracking-wider">Kalan Net Transfer</div>
+        <div id="statNetTransfer" class="text-2xl font-bold text-indigo-600 mt-1 tabular-nums">0,00 ₺</div>
+        <div class="text-xs text-slate-400 mt-1">Karşılıklı mahsup sonrası</div>
+      </div>
+    </section>
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <section class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center justify-between">
@@ -181,7 +209,13 @@
       <div id="lockPreviewBox" class="text-xs bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1.5"></div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
         <button type="button" onclick="closeModal('lockShareModal')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50">Vazgeç</button>
-        <button type="button" onclick="confirmLockShares()" class="px-4 py-
+        <button type="button" onclick="confirmLockShares()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white">Payları Sabitle ve Borçları Hesapla</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
     const FIREBASE_DB_URL = "https://hesap-paylasimi-default-rtdb.firebaseio.com";
     const EXPENSE_DEFAULT_MEMBERS = ["Rıdvan", "Murat", "Fatma", "Hatice", "Ali Doğan", "Mazlum", "Selahattin", "Mülkiye"];
@@ -231,7 +265,26 @@
     const buildPayload = () => ({ people: appState.people, entries: appState.entries, properties: appState.properties, settlements: appState.settlements });
     function writeBackupNode(payload, isManual = false) {
       const today = new Date().toISOString().slice(0, 10);
-      return db.ref(`yedekler/${currentRoom}/${today}`).set({ counts: { people: payload.people.length, entries: payload.entries.length, properties: payload.properties.length, settlements: payload.settlements.length }, createdAt: new Date().toISOString(), createdBy: activeUser, manual: isManual, data: payload }); } function manualCloudBackup() { if (!db) return showToast("Veritabanı bağlantısı yok."); writeBackupNode(buildPayload(), true).then(() => showToast("Buluta yedeklendi (yedekler/" + currentRoom + ").")).catch(err => showToast("Yedekleme hatası: " + err.message)); } function saveStateToCloud() { const payload = buildPayload(), today = new Date().toISOString().slice(0, 10), markerKey = `yedek_gun_${currentRoom}_${today}`; roomRef.set(payload).then(() => { if (!localStorage.getItem(markerKey)) return writeBackupNode(payload, false).then(() => localStorage.setItem(markerKey, "1")); }).catch(err => showToast("Kaydedilirken hata: " + err.message)); } function setSyncStatus(ok, text) { document.getElementById("syncDot").className = "inline-block w-2 h-2 rounded-full " + (ok ? "bg-emerald-500" : "bg-rose-500"); document.getElementById("syncText").textContent = text; } function setActiveUser(name) { activeUser = name; localStorage.setItem("ortak_aktif_kullanici", name); if (!isIncomeOnlyMember(name)) document.getElementById("payerSelect").value = name; } function changeRoom() { const next = prompt("Oda kodu:", currentRoom); if (!next) return; const cleaned = next.trim().replace(/[^a-zA-Z0-9-_]/g, ""); if (!cleaned) return; currentRoom = cleaned; document.getElementById("roomBadge").textContent = currentRoom; window.history.replaceState({}, "", `${window.location.pathname}?oda=${encodeURIComponent(currentRoom)}`); connectRoom(currentRoom); } function copyShareLink() { const url = `${window.location.origin}${window.location.pathname}?oda=${encodeURIComponent(currentRoom)}`;
+      return db.ref(`yedekler/${currentRoom}/${today}`).set({ counts: { people: payload.people.length, entries: payload.entries.length, properties: payload.properties.length, settlements: payload.settlements.length }, createdAt: new Date().toISOString(), createdBy: activeUser, manual: isManual, data: payload });
+    }
+    function manualCloudBackup() {
+      if (!db) return showToast("Veritabanı bağlantısı yok.");
+      writeBackupNode(buildPayload(), true).then(() => showToast("Buluta yedeklendi (yedekler/" + currentRoom + ").")).catch(err => showToast("Yedekleme hatası: " + err.message));
+    }
+    function saveStateToCloud() {
+      const payload = buildPayload(), today = new Date().toISOString().slice(0, 10), markerKey = `yedek_gun_${currentRoom}_${today}`;
+      roomRef.set(payload).then(() => { if (!localStorage.getItem(markerKey)) return writeBackupNode(payload, false).then(() => localStorage.setItem(markerKey, "1")); }).catch(err => showToast("Kaydedilirken hata: " + err.message));
+    }
+    function setSyncStatus(ok, text) { document.getElementById("syncDot").className = "inline-block w-2 h-2 rounded-full " + (ok ? "bg-emerald-500" : "bg-rose-500"); document.getElementById("syncText").textContent = text; }
+    function setActiveUser(name) { activeUser = name; localStorage.setItem("ortak_aktif_kullanici", name); if (!isIncomeOnlyMember(name)) document.getElementById("payerSelect").value = name; }
+    function changeRoom() {
+      const next = prompt("Oda kodu:", currentRoom); if (!next) return;
+      const cleaned = next.trim().replace(/[^a-zA-Z0-9-_]/g, ""); if (!cleaned) return;
+      currentRoom = cleaned; document.getElementById("roomBadge").textContent = currentRoom;
+      window.history.replaceState({}, "", `${window.location.pathname}?oda=${encodeURIComponent(currentRoom)}`); connectRoom(currentRoom);
+    }
+    function copyShareLink() {
+      const url = `${window.location.origin}${window.location.pathname}?oda=${encodeURIComponent(currentRoom)}`;
       navigator.clipboard.writeText(url).then(() => showToast("Link kopyalandı!")).catch(() => prompt("Link:", url));
     }
     function syncSelectors() {
@@ -258,7 +311,42 @@
     function confirmDeleteFlow({ title, warningText, requireExactText = "" }) {
       if (!confirm(`${title}\n${warningText}`)) return false;
       if (!requireExactText) return true;
-      const typed = prompt(`Kazara silmeyi önlemek için birebir yazın:\n${requireExactText}`); if (typed === null \vert{}\vert{} typed.trim() !== requireExactText.trim()) { showToast("Silme iptal edildi."); return false; } return true; } function handleAddEntry(e) { e.preventDefault(); const actor = document.getElementById("payerSelect").value, amount = parseFloat(document.getElementById("amountInput").value); const desc = document.getElementById("descInput").value.trim(), date = document.getElementById("dateInput").value \vert{}\vert{} new Date().toISOString().slice(0, 10); const propertyId = document.getElementById("propertySelect").value \vert{}\vert{} null; const splitWith = Array.from(document.querySelectorAll('input[name="participant"]:checked')).map(el => el.value).filter(m => !isIncomeOnlyMember(m)); if (!actor \vert{}\vert{} !desc \vert{}\vert{} !(amount > 0) \vert{}\vert{} !splitWith.length) return showToast("Tüm alanları doldurun."); const entry = { id: "ent_" + Date.now(), actor, amount: Number(amount.toFixed(2)), date, desc, splitWith, type: "expense" }; if (propertyId) entry.propertyId = propertyId; appState.entries.unshift(entry); saveStateToCloud(); document.getElementById("descInput").value = ""; document.getElementById("amountInput").value = ""; updateSplitPreview(); showToast("Harcama kaydedildi."); } function deleteEntry(id) { const e = appState.entries.find(x => x.id === id); if (!e) return; if (!confirmDeleteFlow({ title: `"${e.desc}" harcaması silinsin mi?`, warningText: `${e.actor} —
+      const typed = prompt(`Kazara silmeyi önlemek için birebir yazın:\n${requireExactText}`);
+      if (typed === null || typed.trim() !== requireExactText.trim()) { showToast("Silme iptal edildi."); return false; }
+      return true;
+    }
+    function handleAddEntry(e) {
+      e.preventDefault();
+      const actor = document.getElementById("payerSelect").value, amount = parseFloat(document.getElementById("amountInput").value);
+      const desc = document.getElementById("descInput").value.trim(), date = document.getElementById("dateInput").value || new Date().toISOString().slice(0, 10);
+      const propertyId = document.getElementById("propertySelect").value || null;
+      const splitWith = Array.from(document.querySelectorAll('input[name="participant"]:checked')).map(el => el.value).filter(m => !isIncomeOnlyMember(m));
+      if (!actor || !desc || !(amount > 0) || !splitWith.length) return showToast("Tüm alanları doldurun.");
+      const entry = { id: "ent_" + Date.now(), actor, amount: Number(amount.toFixed(2)), date, desc, splitWith, type: "expense" };
+      if (propertyId) entry.propertyId = propertyId;
+      appState.entries.unshift(entry); saveStateToCloud();
+      document.getElementById("descInput").value = ""; document.getElementById("amountInput").value = ""; updateSplitPreview(); showToast("Harcama kaydedildi.");
+    }
+    function deleteEntry(id) {
+      const e = appState.entries.find(x => x.id === id); if (!e) return;
+      if (!confirmDeleteFlow({ title: `"${e.desc}" harcaması silinsin mi?`, warningText: `${e.actor} — ${formatTRY(e.amount)} (${e.date})` })) return;
+      appState.entries = appState.entries.filter(x => x.id !== id); saveStateToCloud(); showToast("Harcama silindi.");
+    }
+    function promptAddSettlement(defaultFrom = "", defaultTo = "", defaultAmt = "") {
+      const expP = getExpensePeople();
+      const from = prompt(`Ödeyen kişi (${expP.join(", ")}):`, defaultFrom || expP[0]); if (!from || !appState.people.includes(from.trim())) return;
+      const to = prompt(`Alan kişi (${expP.join(", ")}):`, defaultTo || expP[1]); if (!to || !appState.people.includes(to.trim())) return;
+      const amount = parseFloat(prompt("Tutar (₺):", defaultAmt || "0")); if (!(amount > 0)) return;
+      const note = prompt("Not (opsiyonel):", "") || "";
+      appState.settlements.unshift({ id: "stl_" + Date.now(), from: from.trim(), to: to.trim(), amount: Number(amount.toFixed(2)), date: new Date().toISOString().slice(0, 10), note: note.trim() });
+      saveStateToCloud(); showToast("Mahsuplaşma kaydedildi.");
+    }
+    function deleteSettlement(id) {
+      const s = appState.settlements.find(x => x.id === id); if (!s) return;
+      if (!confirmDeleteFlow({ title: "Mahsuplaşma kaydı silinsin mi?", warningText: `${s.from} → ${s.to} — ${formatTRY(s.amount)}` })) return;
+      appState.settlements = appState.settlements.filter(x => x.id !== id); saveStateToCloud(); showToast("Mahsuplaşma silindi.");
+    }
+  </script>
   <script>
     const isLegacyProperty = (prop) => Boolean(prop && prop.shares && !prop.isNewEvIsolated && !prop.loans && !prop.contributions);
     const isYeniEvIsolated = (prop) => Boolean(prop && prop.isNewEvIsolated === true && !isLegacyProperty(prop));
@@ -367,28 +455,45 @@
       saveStateToCloud(); showToast("Kira krediye eklendi.");
     }
 
-    function openLockShareModal(
-  <script>
-    function renderAll() { renderStats(); renderSettlements(); renderProperties(); renderEntries(); renderSettlementHistory(); }
-    function computeBalances() {
-      const net = {}; appState.people.forEach(m => net[m] = 0);
-      appState.entries.forEach(e => { const amt = Number(e.amount) || 0, split = Array.isArray(e.splitWith) ? e.splitWith.filter(p => !isIncomeOnlyMember(p)) : []; if (!split.length || amt <= 0) return; const share = amt / split.length; if (!isIncomeOnlyMember(e.actor) && net[e.actor] !== undefined) net[e.actor] += amt; split.forEach(p => { if (net[p] !== undefined) net[p] -= share; }); });
-      appState.settlements.forEach(s => { const amt = Number(s.amount) || 0; if (!isIncomeOnlyMember(s.from) && net[s.from] !== undefined) net[s.from] += amt; if (!isIncomeOnlyMember(s.to) && net[s.to] !== undefined) net[s.to] -= amt; });
-      return net;
+    function openLockShareModal(propId) {
+      const p = appState.properties.find(x => x.id === propId); if (!p || !isYeniEvIsolated(p)) return;
+      activeLockPropId = propId; const t = computeNewEvTotals(p);
+      document.getElementById("lockModalPropName").textContent = p.name;
+      document.getElementById("lockModalSummary").innerHTML = `<div>Ödenen Toplam (Katkı + Kredi + Kart Taksit): <b>${formatTRY(t.grandPaid)}</b></div><div>Kalan Kredi Borcu: <b>${formatTRY(t.remainingDebt)}</b></div><div>Şimdiye Kadar Ödenen Kira (Borçtan Düşülecek): <b class="text-emerald-700">${formatTRY(t.totalRent)}</b></div>`;
+      document.getElementById("lockManualInputsGrid").innerHTML = getExpensePeople().map(m => `<label class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"><span class="font-medium truncate">${m}</span><input type="number" step="0.01" min="0" data-lock-person="${m}" value="0" oninput="refreshLockPreview()" class="w-24 bg-white border border-slate-300 rounded px-2 py-1 text-right tabular-nums" /></label>`).join("");
+      document.querySelector('input[name="lockOption"][value="AUTO_FROM_PAID"]').checked = true;
+      onLockOptionChange(); const m = document.getElementById("lockShareModal"); m.classList.remove("hidden"); m.classList.add("flex");
     }
-    function computeTransfers(net) {
-      const d = [], c = []; Object.entries(net).forEach(([p, v]) => { if (isIncomeOnlyMember(p)) return; const r = Number(v.toFixed(2)); if (r < -0.01) d.push({ person: p, amount: Math.abs(r) }); if (r > 0.01) c.push({ person: p, amount: r }); });
-      d.sort((a, b) => b.amount - a.amount); c.sort((a, b) => b.amount - a.amount);
-      const tr = []; let i = 0, j = 0; while (i < d.length && j < c.length) { const pay = Math.min(d[i].amount, c[j].amount); if (pay >= 0.01) tr.push({ from: d[i].person, to: c[j].person, amount: Number(pay.toFixed(2)) }); d[i].amount = Number((d[i].amount - pay).toFixed(2)); c[j].amount = Number((c[j].amount - pay).toFixed(2)); if (d[i].amount < 0.01) i++; if (c[j].amount < 0.01) j++; }
-      return tr;
+    function onLockOptionChange() { const opt = document.querySelector('input[name="lockOption"]:checked').value; document.getElementById("lockManualInputsBox").classList.toggle("hidden", opt !== "MANUAL_REMAINING"); refreshLockPreview(); }
+    function computeLockPlan(prop, option, manualMap = {}) {
+      const t = computeNewEvTotals(prop), shares = {}, debtBeforeRent = {}, rentDiscount = {}, netDebt = {};
+      if (option === "AUTO_FROM_PAID") {
+        appState.people.forEach(m => { const pct = Number(t.dynamicPct[m]) || 0; shares[m] = pct; debtBeforeRent[m] = Number(((t.remainingDebt * pct) / 100).toFixed(2)); rentDiscount[m] = Number(((t.totalRent * pct) / 100).toFixed(2)); netDebt[m] = Number(Math.max(0, debtBeforeRent[m] - rentDiscount[m]).toFixed(2)); });
+      } else {
+        let grandPlanned = 0; const plannedTotals = {};
+        appState.people.forEach(m => { plannedTotals[m] = (Number(t.paidTotals[m]) || 0) + (Number(manualMap[m]) || 0); grandPlanned += plannedTotals[m]; });
+        appState.people.forEach(m => { const pct = grandPlanned > 0 ? Number(((plannedTotals[m] / grandPlanned) * 100).toFixed(2)) : 0; shares[m] = pct; debtBeforeRent[m] = Number((Number(manualMap[m]) || 0).toFixed(2)); rentDiscount[m] = Number(((t.totalRent * pct) / 100).toFixed(2)); netDebt[m] = Number(Math.max(0, debtBeforeRent[m] - rentDiscount[m]).toFixed(2)); });
+      }
+      return { shares, debtBeforeRent, rentDiscount, netDebt, totalRent: t.totalRent };
     }
-    function renderStats() {
-      const totalSpent = appState.entries.reduce((a, b) => a + (Number(b.amount) || 0), 0), totalSettled = appState.settlements.reduce((a, b) => a + (Number(b.amount) || 0), 0), totalTransfer = computeTransfers(computeBalances()).reduce((a, b) => a + b.amount, 0);
-      document.getElementById("statTotalSpent").textContent = formatTRY(totalSpent); document.getElementById("statSettled").textContent = formatTRY(totalSettled); document.getElementById("statNetTransfer").textContent = formatTRY(totalTransfer);
+    function refreshLockPreview() {
+      const p = appState.properties.find(x => x.id === activeLockPropId); if (!p) return;
+      const opt = document.querySelector('input[name="lockOption"]:checked').value, manualMap = {};
+      document.querySelectorAll("[data-lock-person]").forEach(inp => { manualMap[inp.dataset.lockPerson] = parseFloat(inp.value) || 0; });
+      const plan = computeLockPlan(p, opt, manualMap);
+      const rows = Object.entries(plan.shares).filter(([, v]) => v > 0).map(([m, pct]) => `<div class="flex justify-between gap-2"><span><b>${m}</b> (%${pct})</span><span class="tabular-nums">Borç: ${formatTRY(plan.debtBeforeRent[m])} − Kira: ${formatTRY(plan.rentDiscount[m])} = <b>${formatTRY(plan.netDebt[m])}</b></span></div>`).join("");
+      document.getElementById("lockPreviewBox").innerHTML = `<div class="font-bold text-emerald-800 mb-1">Önizleme (Kira Düşülmüş Kişisel Borç):</div>${rows || '<div class="text-slate-500">Önce katkı, kart taksidi veya kalan borç girin.</div>'}`;
     }
-    function renderSettlements() {
-      const net = computeBalances();
-      document.getElementById("personNetBadges").innerHTML = appState.people.map(m => { const v = isIncomeOnlyMember(m) ? 0 : Number((net[m] || 0).toFixed(2)); const cls = v > 0.01 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : v < -0.01 ? "bg-rose-50 border-rose-200 text-rose-700" : "bg-slate-50 border-slate-200 text
+    function confirmLockShares() {
+      const p = appState.properties.find(x => x.id === activeLockPropId); if (!p) return;
+      const opt = document.querySelector('input[name="lockOption"]:checked').value, manualMap = {};
+      document.querySelectorAll("[data-lock-person]").forEach(inp => { manualMap[inp.dataset.lockPerson] = parseFloat(inp.value) || 0; });
+      const plan = computeLockPlan(p, opt, manualMap);
+      p.shareMode = "LOCKED"; p.lockOption = opt; p.lockedAt = new Date().toISOString(); p.lockedShares = plan.shares;
+      p.personalDebtPlan = { debtBeforeRent: plan.debtBeforeRent, rentDiscount: plan.rentDiscount, netDebt: plan.netDebt, totalRentApplied: plan.totalRent };
+      saveStateToCloud(); closeModal("lockShareModal"); showToast("Paylar sabitlendi ve kira düşülmüş kişisel borçlar oluşturuldu.");
+    }
+  </script>
   <script>
     function renderAll() { renderStats(); renderSettlements(); renderProperties(); renderEntries(); renderSettlementHistory(); }
     function computeBalances() {
